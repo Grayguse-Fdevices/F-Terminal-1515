@@ -2,7 +2,8 @@
  * MOCK BACKENDS – clearly labelled simulations for the Windows beta.
  * They never report a 'connected' hardware link and never transmit anything.
  */
-import type { AdapterInfo, LedControl, LinkState, RadioChannel, RadioLink, SatReceiver, UavLink, UavTelemetry } from '../interfaces';
+import type { AdapterInfo, LedControl, LinkState, RadioLink, RxSegment, SatReceiver, UavLink, UavTelemetry } from '../interfaces';
+import type { RadioSelection } from '../../core/radio/common';
 import type { Reading } from '../../core/status';
 
 export class MockUavLink implements UavLink {
@@ -16,13 +17,21 @@ export class MockUavLink implements UavLink {
 
 export class SimulatedRadio implements RadioLink {
   readonly info: AdapterInfo = { kind: 'simulated', label: 'SIMULATED RADIO – DOES NOT TRANSMIT' };
-  private selected: RadioChannel | null = null;
+  private selected: RadioSelection | null = null;
   private keyed = false;
+  private listeners = new Set<(s: RxSegment) => void>();
   readonly log: string[] = [];
   state(): LinkState { return 'no-integration'; }
-  async select(ch: RadioChannel) { this.selected = ch; this.log.push(`select ${ch.label}`); }
+  async select(sel: RadioSelection) { this.selected = sel; this.log.push(`select ${sel.label}`); }
   async pttDown() { this.keyed = true; this.log.push(`ptt-down ${this.selected?.label ?? 'none'} (simulated, no TX)`); }
   async pttUp() { this.keyed = false; this.log.push('ptt-up'); }
+  /** Simulated loopback: nothing is transmitted; the symbols are "received" back so the decoder can be exercised. */
+  async transmitMorse(morse: string, _timeline: Array<[boolean, number]> = []) {
+    this.log.push(`morse ${morse} (simulated loopback, no TX)`);
+    const seg: RxSegment = { at: Date.now(), channel: this.selected?.label ?? 'NO CHANNEL', kind: 'morse', content: morse, simulated: true };
+    for (const l of this.listeners) l(seg);
+  }
+  onReceive(cb: (s: RxSegment) => void) { this.listeners.add(cb); return () => { this.listeners.delete(cb); }; }
   async disconnect() { this.keyed = false; this.selected = null; this.log.push('disconnect'); }
   get isKeyed() { return this.keyed; }
 }

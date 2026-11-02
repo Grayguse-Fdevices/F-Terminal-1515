@@ -1,4 +1,4 @@
-import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
+import { _electron as electron, expect, type ElectronApplication, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -6,15 +6,23 @@ import path from 'node:path';
 // Test-only credentials. Real credentials are never placed in the repository.
 export const TEST_USER = { username: 'tester', password: '135790', key: 'test-encryption-key' };
 
-export function tempDataDir(): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'grayguse-e2e-'));
+export interface Env { dataDir: string; pcDir: string; extraRoot: string; aiDir: string }
+export function tempEnv(): Env {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'grayguse-e2e-'));
+  const env = { dataDir: path.join(base, 'data'), pcDir: path.join(base, 'GRAYGUSE PC'), extraRoot: path.join(base, 'SDCARD'), aiDir: path.join(base, 'AIUSB', 'GRAYGUSE_AI') };
+  fs.mkdirSync(env.dataDir, { recursive: true });
+  fs.mkdirSync(env.extraRoot, { recursive: true });
+  return env;
 }
+/** Back-compat for older tests. */
+export const tempDataDir = () => tempEnv();
 
-export async function launch(dataDir: string): Promise<{ app: ElectronApplication; page: Page }> {
-  const env = { ...process.env, GRAYGUSE_DATA_DIR: dataDir, GRAYGUSE_WINDOW_SIZE: '1600x1000' } as Record<string, string>;
-  delete env.NODE_OPTIONS; // Electron rejects some Node options set in CI shells
+export async function launch(e: Env, extra: Record<string, string> = {}): Promise<{ app: ElectronApplication; page: Page }> {
+  const env = { ...process.env, GRAYGUSE_DATA_DIR: e.dataDir, GRAYGUSE_PC_DIR: e.pcDir, GRAYGUSE_EXTRA_ROOTS: e.extraRoot, GRAYGUSE_AI_PATHS: e.aiDir, GRAYGUSE_WINDOW_SIZE: '1600x1000', GRAYGUSE_SOFTWARE_GL: '1', ...extra } as Record<string, string>;
+  delete env.NODE_OPTIONS;
   const app = await electron.launch({ args: ['.', '--windowed', '--no-sandbox'], env });
   const page = await app.firstWindow();
+  page.on('pageerror', (err) => console.error('PAGE ERROR:', err.message));
   return { app, page };
 }
 
@@ -34,6 +42,23 @@ export async function signIn(page: Page, username = TEST_USER.username, password
   await page.getByTestId('password').fill(password);
   await page.getByTestId('password').press('Enter');
 }
+
+export async function ready(e: Env): Promise<{ app: ElectronApplication; page: Page }> {
+  const r = await launch(e);
+  await provision(r.page);
+  await signIn(r.page);
+  await expect(r.page.getByTestId('landing')).toBeVisible();
+  return r;
+}
+
+/** Locator scoped to the active app's layers (inactive apps stay mounted but hidden). */
+export const activeLayer = (page: Page) => page.locator('.app-layer[data-active="true"]');
+export const goHome = (page: Page) => activeLayer(page).getByTestId('home').click();
+export const openApp = async (page: Page, id: string) => {
+  if ((await page.getByTestId('shell').getAttribute('data-active-app')) !== 'landing') await goHome(page);
+  await page.getByTestId(`launch-${id}`).click();
+  await expect(page.getByTestId('shell')).toHaveAttribute('data-active-app', id);
+};
 
 /**
  * Inject F-keys through Electron's native input path (webContents.sendInputEvent), which —

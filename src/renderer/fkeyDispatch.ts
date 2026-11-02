@@ -1,5 +1,6 @@
-/** Bridges raw F-key events from the main process to the core FKeyController and executes actions. */
+/** Bridges raw F-key events from the main process to the core controllers and executes actions. */
 import { FKeyController, QUIET_ALLOWED, SIGNED_OUT_ALLOWED, type FKeyAction } from '../core/fkeys';
+import { PttMachine, type PttState } from '../core/ptt';
 import type { UserKeyAction } from '../core/userKeys';
 import { api } from './api';
 import { useUi } from './store';
@@ -8,45 +9,53 @@ import { playTone, setTonesMuted } from './tones';
 const HEADPHONES_MS = 2000;
 let headphonesTimer: ReturnType<typeof setTimeout> | null = null;
 
+/** PTT: press → WAIT 500 ms → ACTIVE; release → 300 ms tail → idle. Radio keyed for the whole cycle. */
+export const ptt = new PttMachine(
+  (s: PttState) => useUi.getState().set({ ptt: s }),
+  (keyed) => { void api.radio.ptt(keyed); },
+);
+
 export async function setNight(on: boolean) {
   const ui = useUi.getState();
   ui.set({ night: on });
   api.log('info', `night ${on ? 'ON' : 'OFF'}`);
-  if (!on) return; // Spec: never raise brightness/volume when Night is turned off.
+  if (!on) return; // never raise brightness/volume when Night is turned off
   ui.set({ headphonesMsg: true });
   if (headphonesTimer) clearTimeout(headphonesTimer);
   headphonesTimer = setTimeout(() => useUi.getState().set({ headphonesMsg: false }), HEADPHONES_MS);
   try {
     const r = await api.sys.applyNight();
-    if (useUi.getState().screen === 'shell') ui.toast(`NIGHT: ${r.brightness} · ${r.volume}`, 4000);
+    if (useUi.getState().screen === 'shell') ui.toast(`NIGHT · ${r.brightness} · ${r.volume}`, 'info', 4000);
   } catch (e) { api.log('error', `applyNight: ${String(e)}`); }
 }
 
 export async function setQuiet(on: boolean) {
   const ui = useUi.getState();
   if (on) controller.releaseAll();
+  if (on) ptt.abort();
   ui.set({ quiet: on });
   setTonesMuted(on);
   try {
     const r = await api.sys.setQuiet(on);
-    if (!on) ui.toast(`QUIET OFF · ${r.uav}`);
+    if (!on) ui.toast(`QUIET OFF · ${r.uav}`, 'info');
   } catch (e) { api.log('error', `setQuiet: ${String(e)}`); }
 }
 
-export async function pttDown() {
+/** Returns a reason string when PTT/transmission is not possible. */
+export function txBlockedReason(): string | null {
   const ui = useUi.getState();
-  if (ui.ptt) return;
-  if (!ui.coms) { playTone('error'); ui.toast('PTT: NO CHANNEL SET – SELECT A CHANNEL IN COMS'); return; }
-  if (ui.comsKilled) { playTone('error'); ui.toast('PTT: COMS KILLED (F3) – PRESS F3 AGAIN TO RESTORE'); return; }
-  ui.set({ ptt: true });
-  await api.radio.ptt(true);
+  if (!ui.coms) return 'NO CHANNEL SET';
+  if (ui.comsKilled) return 'COMS KILLED (F3)';
+  if (ui.coms.noVoice) return `${ui.coms.label}: NO VOICE PERMITTED`;
+  return null;
 }
 
-export async function pttUp() {
-  if (!useUi.getState().ptt) return;
-  useUi.getState().set({ ptt: false });
-  await api.radio.ptt(false);
+export function pttDown() {
+  const why = txBlockedReason();
+  if (why) { playTone('error'); useUi.getState().toast(`PTT: ${why}`, 'warn'); return; }
+  ptt.press();
 }
+export function pttUp() { ptt.release(); }
 
 function runUserKey(slot: 1 | 2 | 3, a: UserKeyAction) {
   const ui = useUi.getState();
@@ -54,8 +63,21 @@ function runUserKey(slot: 1 | 2 | 3, a: UserKeyAction) {
     case 'open-app': return ui.open(a.app);
     case 'toggle-night': return void setNight(!ui.night);
     case 'toggle-quiet': return void setQuiet(!ui.quiet);
-    default: return ui.toast(`KEY${slot} (F${8 + slot}) UNASSIGNED – CONFIGURE IN SYSFUNC ADMIN`);
+    default: return ui.toast(`F${8 + slot} UNASSIGNED – SET IN SYSFUNC ADMIN`, 'info');
   }
+}
+
+export async function toggleComsKill() {
+  const ui = useUi.getState();
+  const killed = !ui.comsKilled;
+  if (killed) { ptt.abort(); }
+  ui.set({ comsKilled: killed });
+  playTone('alert');
+  try {
+    const r = await api.sys.setComsKilled(killed);
+    ui.set({ comsKilled: r.killed });
+    ui.toast(`${killed ? 'COMS KILLED' : 'COMS RESTORED'} · ${r.details.join(' · ')}`, killed ? 'warn' : 'info', 5000);
+  } catch (e) { ui.toast(`COMS KILL ERROR: ${String(e)}`, 'error'); }
 }
 
 async function onAction(a: FKeyAction) {
@@ -64,17 +86,7 @@ async function onAction(a: FKeyAction) {
   switch (a.type) {
     case 'night-toggle': return setNight(!ui.night);
     case 'quiet-toggle': return setQuiet(!ui.quiet);
-    case 'coms-kill-toggle': {
-      const killed = !ui.comsKilled;
-      if (killed) { controller.releaseAll(); }
-      const r = await api.sys.setComsKilled(killed);
-      ui.set({ comsKilled: r.killed });
-      playTone('alert');
-      ui.toast(killed
-        ? 'COMS KILLED: ALL GRAYGUSE CONNECTIONS TERMINATED & BLOCKED · NO PHYSICAL RADIO OR UAV LINKS EXIST IN BETA'
-        : 'COMS RESTORED: GRAYGUSE CONNECTIONS PERMITTED', 5000);
-      return;
-    }
+    case 'coms-kill-toggle': return toggleComsKill();
     case 'ptt-down': return pttDown();
     case 'ptt-up': return pttUp();
     case 'navigate': return ui.open(a.app);
@@ -93,7 +105,7 @@ export const controller = new FKeyController((a) => { void onAction(a); });
 
 export async function signOut(fromZeroise = false) {
   controller.releaseAll();
-  await pttUp();
+  ptt.abort();
   await api.auth.signOut();
   api.log('warn', fromZeroise ? 'zeroise confirmed (beta: sign-out only, no data deleted)' : 'signed out');
   useUi.getState().resetSession();
@@ -107,12 +119,10 @@ export function installFKeys(): () => void {
       if (SIGNED_OUT_ALLOWED.has(e.key)) controller.handle(e.key, e.phase, e.repeat);
       return;
     }
-    // Key-ups are always delivered so held keys can never get stuck.
     if (ui.quiet && e.phase === 'down' && !QUIET_ALLOWED.has(e.key)) return;
     controller.handle(e.key, e.phase, e.repeat);
   });
-  const off2 = api.onFocusLost(() => controller.releaseAll());
-  // F-keys are handled via the main process; stop them reaching focused widgets.
+  const off2 = api.onFocusLost(() => { controller.releaseAll(); });
   const swallow = (e: KeyboardEvent) => { if (/^F([1-9]|1[0-2])$/.test(e.key)) { e.preventDefault(); e.stopPropagation(); } };
   window.addEventListener('keydown', swallow, true);
   window.addEventListener('keyup', swallow, true);

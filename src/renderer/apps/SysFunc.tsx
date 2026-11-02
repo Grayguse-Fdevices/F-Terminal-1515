@@ -40,9 +40,10 @@ export function SysFunc({ slots }: AppProps) {
               <li>Radio: {adapters.radio}</li>
               <li>Satellite: {adapters.sat}</li>
               <li>Platform: {adapters.platform} (beta testbench)</li>
+              <li>GRAYGUSE PC: {adapters.pcRoot}</li>
             </ul>
           ) : '…'}
-          <p><span className="tag amber">FURTHER SETTINGS, DISPLAY CONFIGURATION AND USER MANAGEMENT IN A LATER MILESTONE</span></p>
+          <p><span className="tag amber">DISPLAY & USER MANAGEMENT: NEXT BUILD</span></p>
         </div>
       }
       side={<>

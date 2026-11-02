@@ -1,6 +1,6 @@
 # Architecture
 
-**Stack:** Electron 44 + TypeScript + React 19 (Vite), Zustand for UI state. No native Node modules,
+**Stack:** Electron 44 + TypeScript + React 19 (Vite), Zustand for UI state, MapLibre GL + PMTiles (maps), pdf.js (PDF), Natural Mono (interface font). No native Node modules,
 so the Windows exe cross-builds from Linux and the same code runs on the future Linux build.
 
 ```
@@ -80,3 +80,19 @@ same position, followed by app settings/information; the bottom panel holds cont
   and imagery sources (state government imagery, licensed providers) are interchangeable.
 - **Lookup LLM:** AI media on USB containing a portable Ollama + models; GrayGuse starts it as a child
   process on 127.0.0.1 with `OLLAMA_MODELS` pointing at the USB, streams output, stops it on exit.
+
+## Beta 2 additions
+
+| Area | Module(s) |
+|---|---|
+| UI origin | `ggapp://app/` serves the bundled UI; `ggfile://f/<path>` streams local files (Range/seek) – both in `src/main/protocols.ts`, every file request checked against the allow-list |
+| GRAYGUSE PC | `src/core/ggpc.ts` (layout), `src/main/ggfs.ts` (allow-listed list/read/write/copy/search; writes only inside GRAYGUSE PC) |
+| File browser / viewers | `components/FileBrowser.tsx` (5-across tiles), `components/Viewers.tsx` (pdf.js, image, RAW embedded preview, video, text) |
+| Coms | `core/radio/{uhf,vhf,hf,common}.ts` (channel plans), `core/ptt.ts` (WAIT 500 ms / tail 300 ms), `core/morse.ts`, `apps/Coms.tsx` |
+| Radio retrofit | `RadioLink.transmitMorse()` and `RadioLink.onReceive()` in `hal/interfaces.ts`; the simulated adapter loops Morse back; a hardware adapter replaces it without UI changes |
+| Office | `core/{notes,calc,timers,calendar}.ts`, `apps/Office.tsx`, `officeTimers.ts` (status-bar timer) |
+| Medical | `core/medical.ts` (templates), `main/medical.ts` (AES-256-GCM vault, auto-lock), `main/pdf.ts` (marked PDF export) |
+| Lookup LLM | `main/llm.ts` (USB detection, llama-server lifecycle, SSE streaming, timeouts), `core/llm.ts` |
+| Maps | `apps/mapEngine.ts` (PMTiles via IPC range reads, Natural Earth fallback, terrain, elevation, WMM declination, `MapProvider` interface for future imagery), `core/nav.ts` (distance, bearings, ETAs), `main/nav.ts` (Open-Meteo weather + elevation, cache) |
+| F3 | `main.ts › setComsKilled`: blocks GrayGuse traffic, switches Wi-Fi/BT radios off via the Windows Radio API (fallback: `netsh wlan disconnect`), restores only what it turned off |
+| Packaging | `scripts/after-pack.mjs` (icon + version via resedit), `build/installer.nsi` + `scripts/build-installer.mjs` (makensis, no Wine) |

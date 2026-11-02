@@ -4,11 +4,15 @@ import type { AppId } from '../core/apps';
 import type { SessionInfo } from '../core/ipcContract';
 import type { SystemSnapshot } from '../core/status';
 import { DEFAULT_SETTINGS, type Settings } from '../core/settings';
-import type { RadioBand } from '../hal/interfaces';
+import type { RadioSelection } from '../core/radio/common';
+import type { PttState } from '../core/ptt';
+import { EMPTY_TIMERS, type TimerFile } from '../core/timers';
 
 export type Screen = 'boot' | 'provision' | 'signin' | 'shell' | 'corrupt';
 export type Dialog = null | 'signout' | 'zeroise';
-export interface Toast { id: number; text: string }
+/** info = green/magenta message; warn/error = red (unchanged style). */
+export type ToastKind = 'info' | 'warn' | 'error';
+export interface Toast { id: number; text: string; kind: ToastKind }
 
 export interface UiState {
   screen: Screen;
@@ -16,20 +20,21 @@ export interface UiState {
   night: boolean;
   quiet: boolean;
   comsKilled: boolean;
-  ptt: boolean;
+  ptt: PttState;
   headphonesMsg: boolean;
   active: AppId;
-  /** Apps opened during this session – they stay mounted until sign-out. */
   mounted: AppId[];
   dialog: Dialog;
   toasts: Toast[];
-  coms: { band: RadioBand; channel: number } | null;
+  coms: RadioSelection | null;
   settings: Settings;
   snapshot: SystemSnapshot | null;
+  timers: TimerFile;
+  pcRoot: string;
 
   set(p: Partial<UiState>): void;
   open(app: AppId): void;
-  toast(text: string, ms?: number): void;
+  toast(text: string, kind?: ToastKind, ms?: number): void;
   resetSession(): void;
 }
 
@@ -41,7 +46,7 @@ export const useUi = create<UiState>((set, get) => ({
   night: true,
   quiet: false,
   comsKilled: false,
-  ptt: false,
+  ptt: 'idle',
   headphonesMsg: false,
   active: 'landing',
   mounted: ['landing'],
@@ -50,16 +55,28 @@ export const useUi = create<UiState>((set, get) => ({
   coms: null,
   settings: DEFAULT_SETTINGS,
   snapshot: null,
+  timers: EMPTY_TIMERS,
+  pcRoot: '',
 
   set: (p) => set(p),
   open: (app) => {
     const m = get().mounted;
     set({ active: app, mounted: m.includes(app) ? m : [...m, app] });
   },
-  toast: (text, ms = 3500) => {
+  toast: (text, kind = 'info', ms = 3500) => {
     const id = toastId++;
-    set({ toasts: [...get().toasts, { id, text }].slice(-4) });
+    set({ toasts: [...get().toasts, { id, text, kind }].slice(-4) });
     setTimeout(() => set({ toasts: get().toasts.filter((t) => t.id !== id) }), ms);
   },
-  resetSession: () => set({ session: null, active: 'landing', mounted: ['landing'], dialog: null, ptt: false, coms: null }),
+  resetSession: () => set({ session: null, active: 'landing', mounted: ['landing'], dialog: null, ptt: 'idle', coms: null, timers: EMPTY_TIMERS }),
 }));
+
+/** Join a GRAYGUSE PC relative path ('office/notes') onto the root with the platform separator. */
+export function pcPath(rel: string): string {
+  const root = useUi.getState().pcRoot;
+  const sep = root.includes('\\') ? '\\' : '/';
+  return [root.replace(/[\\/]+$/, ''), ...rel.split('/')].join(sep);
+}
+export const joinPath = (dir: string, name: string) => `${dir.replace(/[\\/]+$/, '')}${dir.includes('\\') ? '\\' : '/'}${name}`;
+export const fileUrl = (abs: string) => `ggfile://f/${encodeURIComponent(abs)}`;
+export const userTag = () => `USER${useUi.getState().session?.userNumber ?? ''}`;

@@ -12,5 +12,8 @@ export class UnavailableStatusProvider implements SystemStatusProvider {
   async setVolume() { return unavailable(this.reason); }
   async setMute() { return false; }
   async setBrightness() { return unavailable(this.reason); }
+  async setRadio() { return { ok: false, detail: 'NOT SUPPORTED ON THIS PLATFORM' }; }
+  async wifiDisconnect() { return { ok: false, profile: null, detail: 'NOT SUPPORTED ON THIS PLATFORM' }; }
+  async wifiConnect() { return { ok: false, detail: 'NOT SUPPORTED ON THIS PLATFORM' }; }
   dispose() {}
 }

@@ -13,3 +13,12 @@
 - Finding: Playwright's synthetic keyboard bypasses `before-input-event`; e2e tests inject F-keys through
   `webContents.sendInputEvent` (the same path as hardware keys).
 - Tests: 19 unit, 4 end-to-end (Linux/Xvfb). Windows portable exe cross-built (unsigned, default Electron icon).
+
+## 02NOV2026 – Beta 2
+- Global: Natural Mono everywhere; status bar redesign (fixed cells, level icons, stacked LOCAL/ZULU clock, pulsing "Signed in", Office timer name, no "!"); simpler SAT icon; logo lines removed; BACK chevron; green/magenta info messages; concise texts; exe/installer icon (chevron + G).
+- F3 now switches Wi-Fi/BT radios (Windows Radio API; netsh fallback) and kills all GrayGuse connections.
+- New: GRAYGUSE PC file system, built-in 5-across file browser, PDF/image/RAW/video/text viewers.
+- Coms rebuilt (UHF/VHF/HF tables, spin fields, emergency highlighting, wavelength help, PTT WAIT/tail, Morse TX/loopback/translate, export/update Office notes).
+- Office (notes, scientific calculator with saved calcs, named stopwatches/countdowns pinned to the banner, ±5-year calendar), Lookup (files, articles, USB LLM), Medical (encrypted CASEVAC/minor logs, PDF export, Med Info), Image Analyse (import, preview, edit/export), UAV cockpit layout (placeholders), Maps (offline map, terrain, POIs, routes with MGRS/ETA/true+magnetic headings, weather with cache).
+- Findings: the map canvas needed its own positioning context (it rendered over the header); WebGL is unavailable on the headless build machine → software-GL switch for tests; electron-builder's NSIS target needs Wine on Linux → installer built with makensis directly.
+- Tests: 38 unit, 8 end-to-end flows (Linux/Xvfb). Windows artefacts cross-built; Windows-only paths (PowerShell helper, radio switching, installer) need the manual checks in LIMITATIONS.md.

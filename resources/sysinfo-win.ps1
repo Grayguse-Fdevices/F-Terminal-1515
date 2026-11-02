@@ -53,6 +53,39 @@ try {
   [Windows.Devices.Radios.Radio,Windows.System.Devices,ContentType=WindowsRuntime] | Out-Null
 } catch { $radioError = "Radio API unavailable: $($_.Exception.Message)" }
 
+function Await-WinRt($op, [Type]$resultType) {
+  $task = $script:asTaskGeneric.MakeGenericMethod($resultType).Invoke($null, @($op))
+  if (-not $task.Wait(5000)) { throw 'Windows radio API timed out' }
+  $task.Result
+}
+
+# F3: switch Wi-Fi / Bluetooth radios. Requires Windows Settings > Privacy > Radios "Let apps control device radios".
+function Set-Radio([string]$kind, [bool]$on) {
+  if ($radioError) { return @{ ok = $false; detail = $radioError } }
+  try {
+    $access = Await-WinRt ([Windows.Devices.Radios.Radio]::RequestAccessAsync()) ([Windows.Devices.Radios.RadioAccessStatus])
+    if ("$access" -ne 'Allowed') { return @{ ok = $false; detail = "Radio control not permitted ($access)" } }
+    $list = Await-WinRt ([Windows.Devices.Radios.Radio]::GetRadiosAsync()) ([System.Collections.Generic.IReadOnlyList[Windows.Devices.Radios.Radio]])
+    $r = $list | Where-Object { "$($_.Kind)" -eq $kind } | Select-Object -First 1
+    if ($null -eq $r) { return @{ ok = $false; detail = "No $kind radio" } }
+    $target = if ($on) { [Windows.Devices.Radios.RadioState]::On } else { [Windows.Devices.Radios.RadioState]::Off }
+    $res = Await-WinRt ($r.SetStateAsync($target)) ([Windows.Devices.Radios.RadioAccessStatus])
+    @{ ok = ("$res" -eq 'Allowed'); detail = "$kind $(if ($on) { 'ON' } else { 'OFF' }): $res" }
+  } catch { @{ ok = $false; detail = "$kind switch failed: $($_.Exception.Message)" } }
+}
+
+function Disconnect-Wifi {
+  $out = (& netsh.exe wlan show interfaces) 2>&1 | Out-String
+  $wlanProfile = if ($out -match '(?m)^\s*Profile\s*:\s*(.*)$') { $Matches[1].Trim() } else { $null }
+  & netsh.exe wlan disconnect | Out-Null
+  @{ ok = ($LASTEXITCODE -eq 0); profile = $wlanProfile; detail = 'Wi-Fi disconnected (netsh)' }
+}
+
+function Connect-Wifi([string]$wlanProfile) {
+  & netsh.exe wlan connect "name=$wlanProfile" | Out-Null
+  @{ ok = ($LASTEXITCODE -eq 0); detail = "Wi-Fi reconnect requested ($wlanProfile)" }
+}
+
 function Unavailable([string]$reason) { @{ kind = 'unavailable'; reason = $reason } }
 
 function Get-RadioState([string]$kind) {
@@ -123,6 +156,9 @@ while ($true) {
       'snapshot'      { @{ volume = Get-Volume; wifi = Get-Wifi; bluetooth = Get-Bluetooth; brightness = Get-Brightness } }
       'setVolume'     { if ($audioError) { Unavailable $audioError } else { [GrayGuse.Audio]::SetLevel([float]($req.level / 100.0)); Get-Volume } }
       'setMute'       { if ($audioError) { $false } else { [GrayGuse.Audio]::SetMute([bool]$req.muted); $true } }
+      'setRadio'      { Set-Radio ([string]$req.kind) ([bool]$req.on) }
+      'wifiDisconnect' { Disconnect-Wifi }
+      'wifiConnect'   { Connect-Wifi ([string]$req.profile) }
       'setBrightness' { try { Set-Brightness ([int]$req.level) } catch { Unavailable "Brightness could not be set: $($_.Exception.Message)" } }
       default         { throw "unknown command $($req.cmd)" }
     }

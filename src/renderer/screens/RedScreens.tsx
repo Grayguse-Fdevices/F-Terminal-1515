@@ -4,6 +4,7 @@ import { Logo } from '../components/Logo';
 import { api } from '../api';
 import { useUi } from '../store';
 import { playTone } from '../tones';
+import { loadTimers } from '../officeTimers';
 
 export function Boot() {
   return (
@@ -34,7 +35,10 @@ export function SignIn() {
       setUsername('');
       const s = useUi.getState();
       s.resetSession();
-      s.set({ session: r.session, screen: 'shell', settings: await api.settings.get() });
+      const adapters = await api.sys.adapters();
+      s.set({ session: r.session, settings: await api.settings.get(), pcRoot: adapters.pcRoot });
+      await loadTimers();
+      s.set({ screen: 'shell' });
       return;
     }
     playTone('error');

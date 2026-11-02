@@ -7,7 +7,7 @@
  */
 import { app, session, type Session } from 'electron';
 
-const NET = /^(https?|wss?|ftp):/i;
+const NET = /^(https?|wss?|ftp):/i; // custom ggapp:/ggfile: (local) are never blocked
 const LOCAL = /^(https?|wss?):\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?\//i;
 
 export class ComsKill {

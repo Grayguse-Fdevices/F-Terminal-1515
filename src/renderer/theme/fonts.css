@@ -1,27 +1,10 @@
 /*
  * Typeface policy (bundled, offline):
- *  - Letters/symbols: Inter (sans serif, bold weights).
- *  - Digits 0-9: Roboto Mono (sans serif, slashed zero) – routed automatically via unicode-range,
- *    so every number in the UI, including inputs, uses the numeral face.
+ *  - Natural Mono (Regular/Bold, slashed zero) for ALL interface text and numbers.
+ *  - Inter is used only inside the GrayGuse logo artwork.
  */
-@font-face {
-  font-family: 'GG Sans';
-  src: url('./fonts/inter-wght.woff2') format('woff2');
-  font-weight: 100 900;
-  unicode-range: U+0000-002F, U+003A-FFFF;
-}
-@font-face {
-  font-family: 'GG Sans';
-  src: url('./fonts/roboto-mono-latin-700-normal.woff2') format('woff2');
-  font-weight: 600 900;
-  unicode-range: U+0030-0039;
-}
-@font-face {
-  font-family: 'GG Sans';
-  src: url('./fonts/roboto-mono-latin-400-normal.woff2') format('woff2');
-  font-weight: 100 599;
-  unicode-range: U+0030-0039;
-}
-/* Fully monospaced face for clocks and timers. */
-@font-face { font-family: 'GG Mono'; src: url('./fonts/roboto-mono-latin-700-normal.woff2') format('woff2'); font-weight: 600 900; }
-@font-face { font-family: 'GG Mono'; src: url('./fonts/roboto-mono-latin-400-normal.woff2') format('woff2'); font-weight: 100 599; }
+@font-face { font-family: 'GG Sans'; src: url('./fonts/NaturalMono-Regular.ttf') format('truetype'); font-weight: 100 599; }
+@font-face { font-family: 'GG Sans'; src: url('./fonts/NaturalMono-Bold.ttf') format('truetype'); font-weight: 600 900; }
+@font-face { font-family: 'GG Mono'; src: url('./fonts/NaturalMono-Regular.ttf') format('truetype'); font-weight: 100 599; }
+@font-face { font-family: 'GG Mono'; src: url('./fonts/NaturalMono-Bold.ttf') format('truetype'); font-weight: 600 900; }
+@font-face { font-family: 'GG Logo'; src: url('./fonts/inter-wght.woff2') format('woff2'); font-weight: 100 900; }

@@ -96,6 +96,21 @@ export class WindowsStatusProvider implements SystemStatusProvider {
     catch (e) { return unavailable((e as Error).message); }
   }
 
+  async setRadio(kind: 'WiFi' | 'Bluetooth', on: boolean) {
+    try { return (await this.call('setRadio', { kind, on })) as { ok: boolean; detail: string }; }
+    catch (e) { return { ok: false, detail: (e as Error).message }; }
+  }
+
+  async wifiDisconnect() {
+    try { return (await this.call('wifiDisconnect')) as { ok: boolean; profile: string | null; detail: string }; }
+    catch (e) { return { ok: false, profile: null, detail: (e as Error).message }; }
+  }
+
+  async wifiConnect(profile: string) {
+    try { return (await this.call('wifiConnect', { profile })) as { ok: boolean; detail: string }; }
+    catch (e) { return { ok: false, detail: (e as Error).message }; }
+  }
+
   dispose() {
     this.disposed = true;
     this.proc?.kill();

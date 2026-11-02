@@ -48,7 +48,7 @@ describe('mock hardware is clearly simulated', () => {
     const r = new SimulatedRadio();
     expect(r.info.kind).toBe('simulated');
     expect(r.state()).not.toBe('connected');
-    await r.select({ band: 'UHF', channel: 11, label: 'UHF CH11' });
+    await r.select({ band: 'UHF', label: 'UHF CH11', token: 'CH11', short: 'CH11', mhz: 476.675, emergency: false, noVoice: false });
     await r.pttDown(); expect(r.isKeyed).toBe(true);
     await r.pttUp(); expect(r.isKeyed).toBe(false);
   });

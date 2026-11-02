@@ -1,7 +1,7 @@
 {
   "name": "grayguse",
   "productName": "GrayGuse",
-  "version": "0.1.0-beta.1",
+  "version": "0.2.0-beta.2",
   "description": "GrayGuse F-TERMINAL 1515 - Windows beta",
   "private": true,
   "main": "dist/main/main.js",
@@ -14,12 +14,14 @@
     "start": "npm run build && electron . --windowed",
     "test": "vitest run",
     "test:e2e": "npm run build && playwright test",
-    "dist:win": "npm run build && electron-builder --win portable --x64"
+    "dist:win": "npm run build && electron-builder --win portable --x64 && node scripts/build-installer.mjs",
+    "icon": "node scripts/make-icon.mjs"
   },
   "devDependencies": {
     "@fontsource-variable/inter": "^5.2.8",
     "@fontsource/roboto-mono": "^5.2.8",
     "@playwright/test": "^1.56.1",
+    "@protomaps/basemaps": "^5.7.0",
     "@types/node": "^22.18.12",
     "@types/react": "^19.2.2",
     "@types/react-dom": "^19.2.2",
@@ -27,8 +29,14 @@
     "electron": "^44.10.1",
     "electron-builder": "^26.0.12",
     "esbuild": "^0.25.11",
+    "geomagnetism": "^0.2.0",
+    "maplibre-gl": "^5.9.0",
+    "mgrs": "^2.1.0",
+    "pdfjs-dist": "^5.4.296",
+    "pmtiles": "^4.3.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "resedit": "^2.0.3",
     "typescript": "^5.9.3",
     "vite": "^7.1.12",
     "vitest": "^3.2.4",
@@ -37,9 +45,9 @@
   "build": {
     "appId": "au.grayguse.fterminal",
     "productName": "GrayGuse",
-    "artifactName": "GrayGuse-F-TERMINAL-${version}-win-x64.${ext}",
     "directories": {
-      "output": "release"
+      "output": "release",
+      "buildResources": "build"
     },
     "files": [
       "dist/**/*",
@@ -50,9 +58,24 @@
       {
         "from": "resources/sysinfo-win.ps1",
         "to": "sysinfo-win.ps1"
+      },
+      {
+        "from": "resources/fonts",
+        "to": "fonts"
+      },
+      {
+        "from": "resources/map-pack",
+        "to": "map-pack"
+      },
+      {
+        "from": "resources/icon.png",
+        "to": "icon.png"
       }
     ],
+    "afterPack": "./scripts/after-pack.mjs",
     "win": {
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false,
       "target": [
         {
           "target": "portable",
@@ -60,11 +83,11 @@
             "x64"
           ]
         }
-      ],
-      "signAndEditExecutable": false
+      ]
     },
     "portable": {
-      "requestExecutionLevel": "user"
+      "requestExecutionLevel": "user",
+      "artifactName": "GrayGuse-F-TERMINAL-${version}-portable-x64.${ext}"
     }
   },
   "license": "UNLICENSED"

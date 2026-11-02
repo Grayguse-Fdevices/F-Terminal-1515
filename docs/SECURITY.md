@@ -27,3 +27,11 @@ Planned scope when enabled:
 - The approved policy "anyone other than the three users who attempts to get in wipes the drive"
   is **not implemented**. A whole-drive wipe belongs in the Linux build (e.g. LUKS header/key-slot erase)
   and needs explicit design review because it is an easy denial-of-service.
+
+## Beta 2
+- **Medical logs** are stored as `medical\logs\<id>.gglog`: AES-256-GCM with the owner's data key (unwrapped only by that user's encryption key), log id + owner bound as authenticated data. Each user sees only their own logs. The key is held in memory only while Medical Logs is open; it is wiped when the tab is left, after 10 minutes idle, and at sign-out.
+- **PDF export is unencrypted** by design (approved). Every page carries `[SEC=OFFICIAL - SENSITIVE MEDICAL DATA]` in the header and footer and the export is logged. Delete exports when no longer needed.
+- **Notes, routes, calculations, timers, calendar** are plain files in `C:\GRAYGUSE PC` (marked `[SEC=OFFICIAL]`), readable by anyone with access to the PC.
+- **File access** from the UI is limited to `C:\GRAYGUSE PC` and removable drives; writes/deletes only inside GRAYGUSE PC; folders cannot be deleted from GrayGuse.
+- **Local LLM** listens on 127.0.0.1 only. Its answers can be wrong – reference use only.
+- **Weather/elevation** requests send coordinates to Open-Meteo when online; blocked while F3 is engaged.

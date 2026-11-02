@@ -1,0 +1,163 @@
+/**
+ * Map engine: MapLibre GL with
+ *  - offline vector map packs (NAV/maps/*.pmtiles, Protomaps basemap schema) read through IPC range reads,
+ *  - built-in low-detail Natural Earth fallback (always available),
+ *  - optional terrain (NAV/elevation/terrarium/{z}/{x}/{y}.png) for hillshade + elevation lookups,
+ *  - MapProvider interface so other imagery (e.g. state-government aerial imagery) can be added later.
+ */
+import maplibregl, { type StyleSpecification, type LayerSpecification } from 'maplibre-gl';
+import { PMTiles, Protocol, type Source, type RangeResponse } from 'pmtiles';
+import { layers as pmLayers, namedFlavor } from '@protomaps/basemaps';
+import geomagnetism from 'geomagnetism';
+import { api } from '../api';
+import { fileUrl, joinPath, pcPath } from '../store';
+import { GG, type FsEntry } from '../../core/ggpc';
+import { terrariumElevation, tilePixel } from '../../core/nav';
+
+let protocol: Protocol | null = null;
+function ensureProtocol() {
+  if (protocol) return protocol;
+  protocol = new Protocol();
+  maplibregl.addProtocol('pmtiles', protocol.tile);
+  return protocol;
+}
+
+/** PMTiles source backed by GrayGuse IPC range reads (no web server needed). */
+class IpcSource implements Source {
+  constructor(private readonly path: string) {}
+  getKey() { return `gg/${encodeURIComponent(this.path)}`; }
+  async getBytes(offset: number, length: number): Promise<RangeResponse> {
+    const u8 = await api.fs.readRange(this.path, offset, length);
+    return { data: u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength) as ArrayBuffer };
+  }
+}
+
+/** Future imagery / alternative map providers implement this. */
+export interface MapProvider { id: string; label: string; available(): Promise<boolean>; style(): Promise<StyleSpecification> }
+
+const appBase = () => location.href.replace(/[^/]*$/, '');
+
+export interface MapData { packs: FsEntry[]; dem: { template: string; maxzoom: number } | null }
+
+export async function discoverMapData(): Promise<MapData> {
+  let packs: FsEntry[] = [];
+  try { packs = (await api.fs.list(pcPath(GG.maps))).filter((e) => e.ext === 'pmtiles').sort((a, b) => b.size - a.size); } catch { /* none */ }
+  let dem: MapData['dem'] = null;
+  try {
+    const dir = joinPath(pcPath(GG.elevation), 'terrarium');
+    const meta = await api.fs.readText(joinPath(dir, 'meta.json'));
+    if (meta) {
+      const m = JSON.parse(meta) as { maxzoom?: number };
+      const sep = dir.includes('\\') ? '\\' : '/';
+      dem = { template: `${fileUrl(dir + sep)}{z}/{x}/{y}.png`, maxzoom: Math.min(15, Math.max(1, Number(m.maxzoom) || 11)) };
+    }
+  } catch { /* none */ }
+  return { packs, dem };
+}
+
+let auBase: Record<string, GeoJSON.FeatureCollection> | null = null;
+async function loadAuBase() {
+  if (!auBase) auBase = await (await fetch(appBase() + 'maps/au-base.json')).json();
+  return auBase!;
+}
+
+export async function buildStyle(data: MapData): Promise<{ style: StyleSpecification; detail: string }> {
+  const glyphs = appBase() + 'map-assets/fonts/{fontstack}/{range}.pbf';
+  const sprite = appBase() + 'map-assets/sprites/dark';
+  let style: StyleSpecification;
+  let detail: string;
+  if (data.packs.length) {
+    const p = ensureProtocol();
+    const pm = new PMTiles(new IpcSource(data.packs[0].path));
+    p.add(pm);
+    style = {
+      version: 8, glyphs, sprite,
+      sources: { protomaps: { type: 'vector', url: `pmtiles://${pm.source.getKey()}`, attribution: '© OpenStreetMap contributors · Protomaps' } },
+      layers: pmLayers('protomaps', namedFlavor('dark'), { lang: 'en' }) as LayerSpecification[],
+    };
+    detail = `MAP PACK: ${data.packs[0].name}`;
+  } else {
+    const au = await loadAuBase();
+    style = {
+      version: 8, glyphs,
+      sources: { land: { type: 'geojson', data: au.land }, states: { type: 'geojson', data: au.states }, places: { type: 'geojson', data: au.places } },
+      layers: [
+        { id: 'bg', type: 'background', paint: { 'background-color': '#05080c' } },
+        { id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': '#1d1d1d' } },
+        { id: 'states', type: 'line', source: 'states', paint: { 'line-color': '#8a8a8a', 'line-width': 1.2, 'line-dasharray': [3, 2] } },
+        { id: 'places', type: 'circle', source: 'places', paint: { 'circle-radius': 3, 'circle-color': '#ddd' } },
+        { id: 'place-labels', type: 'symbol', source: 'places', layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': 12, 'text-offset': [0, 1], 'text-anchor': 'top' }, paint: { 'text-color': '#eee', 'text-halo-color': '#000', 'text-halo-width': 1.2 } },
+      ],
+    };
+    detail = 'LOW-DETAIL BUILT-IN MAP – NO MAP PACK INSTALLED';
+  }
+  if (data.dem) {
+    style.sources.dem = { type: 'raster-dem', tiles: [data.dem.template], tileSize: 256, maxzoom: data.dem.maxzoom, encoding: 'terrarium' };
+    const at = Math.min(style.layers.length, Math.max(1, style.layers.findIndex((l) => /water/.test(l.id))));
+    style.layers.splice(at < 0 ? 1 : at, 0, { id: 'hillshade', type: 'hillshade', source: 'dem', paint: { 'hillshade-exaggeration': 0.45, 'hillshade-shadow-color': '#000', 'hillshade-highlight-color': '#666' } });
+    detail += ' · TERRAIN';
+  }
+  return { style, detail };
+}
+
+/** Overlay sources/layers for routes and POIs (re-added after every style change). */
+export function addOverlays(map: maplibregl.Map) {
+  const empty: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
+  for (const id of ['gg-route', 'gg-route-pts', 'gg-pois']) if (!map.getSource(id)) map.addSource(id, { type: 'geojson', data: empty });
+  const add = (l: LayerSpecification) => { if (!map.getLayer(l.id)) map.addLayer(l); };
+  add({ id: 'gg-route-line', type: 'line', source: 'gg-route', paint: { 'line-color': '#ff00ff', 'line-width': 3 } });
+  add({ id: 'gg-route-pt', type: 'circle', source: 'gg-route-pts', paint: { 'circle-radius': 6, 'circle-color': '#ff00ff', 'circle-stroke-color': '#000', 'circle-stroke-width': 2 } });
+  add({ id: 'gg-route-lbl', type: 'symbol', source: 'gg-route-pts', layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Medium'], 'text-size': 13, 'text-offset': [0, -1.3] }, paint: { 'text-color': '#ff00ff', 'text-halo-color': '#000', 'text-halo-width': 1.5 } });
+  add({ id: 'gg-poi', type: 'circle', source: 'gg-pois', paint: { 'circle-radius': 7, 'circle-color': '#00c000', 'circle-stroke-color': '#000', 'circle-stroke-width': 2 } });
+  add({ id: 'gg-poi-lbl', type: 'symbol', source: 'gg-pois', layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Medium'], 'text-size': 13, 'text-offset': [0, 1.2], 'text-anchor': 'top' }, paint: { 'text-color': '#00e000', 'text-halo-color': '#000', 'text-halo-width': 1.5 } });
+}
+
+export function declinationAt(lat: number, lon: number, when = new Date()): number {
+  try { return geomagnetism.model(when, { allowOutOfBoundsModel: true }).point([lat, lon]).decl; } catch { return 0; }
+}
+
+// ---------------------------------------------------------------- elevation
+const tileCache = new Map<string, ImageData | null>();
+async function terrariumTile(dir: string, z: number, x: number, y: number): Promise<ImageData | null> {
+  const k = `${z}/${x}/${y}`;
+  if (tileCache.has(k)) return tileCache.get(k)!;
+  let img: ImageData | null = null;
+  try {
+    const sep = dir.includes('\\') ? '\\' : '/';
+    const r = await fetch(fileUrl([dir, String(z), String(x), `${y}.png`].join(sep)));
+    if (r.ok) {
+      const bmp = await createImageBitmap(await r.blob());
+      const c = new OffscreenCanvas(bmp.width, bmp.height);
+      const ctx = c.getContext('2d', { willReadFrequently: true })!;
+      ctx.drawImage(bmp, 0, 0);
+      img = ctx.getImageData(0, 0, bmp.width, bmp.height);
+    }
+  } catch { img = null; }
+  if (tileCache.size > 96) tileCache.delete(tileCache.keys().next().value!);
+  tileCache.set(k, img);
+  return img;
+}
+
+/** Ground elevation (m AMSL): local terrain pack first, then online (Open-Meteo) if permitted, else null. */
+export async function groundElevations(points: Array<{ lat: number; lon: number }>, data: MapData | null): Promise<{ values: Array<number | null>; source: string }> {
+  const values: Array<number | null> = points.map(() => null);
+  let source = 'UNAVAILABLE';
+  if (data?.dem) {
+    const dir = joinPath(pcPath(GG.elevation), 'terrarium');
+    for (let i = 0; i < points.length; i++) {
+      const { tx, ty, px, py } = tilePixel(points[i].lat, points[i].lon, data.dem.maxzoom);
+      const img = await terrariumTile(dir, data.dem.maxzoom, tx, ty);
+      if (img) { const o = (py * img.width + px) * 4; values[i] = Math.round(terrariumElevation(img.data[o], img.data[o + 1], img.data[o + 2])); }
+    }
+    if (values.some((v) => v !== null)) source = 'LOCAL TERRAIN';
+  }
+  const missing = values.map((v, i) => (v === null ? i : -1)).filter((i) => i >= 0);
+  if (missing.length) {
+    try {
+      const online = await api.nav.elevation(missing.map((i) => points[i]));
+      missing.forEach((i, k) => { values[i] = online[k] === null ? null : Math.round(online[k]!); });
+      source = source === 'LOCAL TERRAIN' ? 'LOCAL + ONLINE' : 'ONLINE (OPEN-METEO)';
+    } catch { /* offline / coms killed */ }
+  }
+  return { values, source };
+}

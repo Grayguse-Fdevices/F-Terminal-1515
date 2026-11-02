@@ -8,15 +8,15 @@
 import { createPortal } from 'react-dom';
 import type { ReactNode } from 'react';
 import { useUi } from '../store';
-import { IconHome } from '../components/icons';
+import { IconBack } from '../components/icons';
 
 export interface Slots { main: HTMLElement; side: HTMLElement; bottom: HTMLElement }
 export interface AppProps { slots: Slots; active: boolean }
 
 export function HomeButton() {
   return (
-    <button className="home-btn" data-testid="home" onClick={() => useUi.getState().open('landing')} title="Return to the landing page">
-      <IconHome /> HOME
+    <button className="home-btn" data-testid="home" onClick={() => useUi.getState().open('landing')} title="Back to the landing page">
+      <IconBack /> BACK
     </button>
   );
 }

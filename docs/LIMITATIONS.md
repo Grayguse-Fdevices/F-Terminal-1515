@@ -16,3 +16,23 @@
 4. F1 Quiet: system audio muted and restored.
 5. Physical keyboard: hold F4 (PTT flag shows, disappears on release); hold F12 5 s (zeroise screen).
 6. Kiosk mode: full-screen, no taskbar; EXIT GRAYGUSE works.
+
+## Beta 2 limitations
+- **F3 radio switching** uses the Windows Radio API. It only works when *Settings › Privacy & security › Radios › Let apps control device radios* is on; otherwise GrayGuse disconnects Wi-Fi with `netsh` instead and reports BT as "NOT CONTROLLABLE". Restoring turns back on only what GrayGuse turned off.
+- **Map display needs WebGL.** On PCs/VMs without a usable GPU start with `GRAYGUSE_SOFTWARE_GL=1` (slower).
+- **Map pack builder** (`BUILD-MAP-PACK.cmd`) downloads go-pmtiles from GitHub and the newest Protomaps build; if the automatic lookup fails it asks for the build URL from https://maps.protomaps.com/builds. Full detail is several GB each for map and terrain and can take hours.
+- **Elevation** comes from local terrain tiles if installed, otherwise Open-Meteo (online), otherwise "—".
+- **RAW photos** open through the camera's embedded JPEG preview (usually full size for modern cameras, small for some older models); no demosaicing.
+- **Video**: MP4 (H.264/AAC) and WebM play; HEVC/H.265 and many MOV files do not.
+- **Wi-Fi page** shows the connected SSID only; connecting to new networks is the next Coms build. Stored passwords are never read.
+- **Morse** is a simulated loopback (no receiver); sidetone at 700 Hz through the speakers (muted by F1).
+
+## Must be tested manually on Windows (Beta 2)
+1. Installer: installs without admin, creates `C:\GRAYGUSE PC`, shortcuts work, exe/installer show the GrayGuse icon; uninstall keeps `C:\GRAYGUSE PC`.
+2. F3 on a laptop with Wi-Fi + BT: both switch off and back on (check the privacy setting above).
+3. Volume/Wi-Fi/battery icons change bars at 33 / 66 %.
+4. Map: Explore shows the built-in map; after running BUILD-MAP-PACK.cmd, the NSW/QLD street map and hillshade appear.
+5. Weather online (CURRENT) and offline (CACHED).
+6. Lookup › LLM with your USB (see AI-MEDIA.md).
+7. Image Analyse: import from an SD card; open a RAW file from your camera; play an MP4.
+8. Medical PDF export opens in a PDF reader with the marking on every page.

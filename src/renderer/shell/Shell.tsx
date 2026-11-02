@@ -43,7 +43,7 @@ export function Shell() {
         {layers('main')}
         <div className="flags">
           {comsKilled && <span className="flag" data-testid="flag-comskill">COMS KILLED (F3)</span>}
-          {ptt && <span className="flag ptt" data-testid="flag-ptt">● PTT {coms?.band} CH{coms?.channel} – SIMULATED, NOT TRANSMITTING</span>}
+          {ptt === 'active' || ptt === 'tail' ? <span className="flag ptt" data-testid="flag-ptt">● PTT {coms?.label} – SIMULATED</span> : null}
         </div>
       </main>
       <aside className="panel-side">{layers('side')}</aside>

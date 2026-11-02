@@ -1,4 +1,4 @@
-# Decisions (approved 02NOV2026 unless noted)
+# Decisions (Milestone 1 approved 02NOV2026; Beta 2 approved 02NOV2026)
 
 | # | Decision |
 |---|---|
@@ -28,3 +28,26 @@
 - Volume indicator turns red above 50% (light/noise-discipline cue) – assumption, not in the reference.
 - The red "!" beside "Signed in" is treated as the active-warnings indicator (hover lists warnings) – assumption.
 - First-run provisioning screen is the only way to create User 1; a corrupt user DB disables sign-in rather than re-provisioning.
+
+## Beta 2 (approved)
+
+| # | Decision |
+|---|---|
+| D17 | Natural Mono (Regular/Bold, slashed zero) for all interface text and numbers. Logo lettering unchanged; side lines removed; small ® after GRAYGUSE. |
+| D18 | Status bar: no "!"; clock "2105 hrs (+11 UTC)" over "1105 ZULU", same size; one date; "Signed in" pulses subtly; icons show 1–3 bars (≤33 / ≤66 / >66 %) for volume, Wi-Fi, battery; fixed-width indicators. |
+| D19 | Info messages: black box, green outline + label, magenta text. Warnings/errors unchanged (red). |
+| D20 | Apps use BACK with a left chevron in the same place. |
+| D21 | F3 also switches Wi-Fi (and Bluetooth) off on the Windows testbench; still GrayGuse-scoped for all other traffic. |
+| D22 | Every note/log/route carries `[SEC=OFFICIAL]`; medical items `[SEC=OFFICIAL - SENSITIVE MEDICAL DATA]` (spelling of "SENSITIVE" corrected from the request). |
+| D23 | Installer places data in `C:\GRAYGUSE PC` with the approved folder set (+ `medical\Med Info`, `NAV\maps|elevation|routes`, `photos\edited`, `office\notes`). |
+| D24 | Built-in file browser, 5 tiles across (file-type logo + name). |
+| D25 | Coms: Radio type screen (UHF/VHF/HF) → tuner. UHF CH1–80 (supplied table), VHF by MHz (supplied plan), HF free kHz + marine D&S presets. Emergency channels red. Push-to-talk wording. PTT WAIT 0.5 s, 0.3 s tail. Morse TX + simulated loopback + translate; hardware retrofit via RadioLink. Export/Update Office note named `BAND-TOKEN-DDMMMYYYY-HHMMZ-USERn`. |
+| D26 | Medical: key required each time the tab is opened (and after 10 min idle); CASEVAC = 9-line + MIST-AT; minor log fields as proposed; PDF export (unencrypted, marked on every page). |
+| D27 | Maps: MGRS + lat/long; true + magnetic headings (plus mils); movement types walk/run/camo/vehicle; maximum-detail map pack (z15) + terrain (z12) built on the PC. |
+| D28 | LLM: Qwen3-8B Q4_K_M GGUF via llama.cpp `llama-server` from USB (no llamafile). |
+
+### Implementation choices (Beta 2)
+- RAW: embedded-preview extraction instead of LibRaw (LibRaw-WASM needs cross-origin-isolated threads). Edits apply to the preview.
+- Map pack covers NSW + QLD in full (a superset of the 300 km coastal band) – simpler and larger, as requested.
+- Assisted NSIS installer is built with makensis directly (electron-builder's NSIS target needs Wine on Linux).
+- `GRAYGUSE_SOFTWARE_GL=1` enables SwiftShader WebGL for PCs/VMs without a usable GPU (used by the tests).
