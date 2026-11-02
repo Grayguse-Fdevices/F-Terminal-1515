@@ -1,0 +1,71 @@
+{
+  "name": "grayguse",
+  "productName": "GrayGuse",
+  "version": "0.1.0-beta.1",
+  "description": "GrayGuse F-TERMINAL 1515 - Windows beta",
+  "private": true,
+  "main": "dist/main/main.js",
+  "author": "GrayGuse",
+  "scripts": {
+    "build:main": "node scripts/build-main.mjs",
+    "build:renderer": "vite build",
+    "build": "npm run typecheck && npm run build:main && npm run build:renderer",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "npm run build && electron . --windowed",
+    "test": "vitest run",
+    "test:e2e": "npm run build && playwright test",
+    "dist:win": "npm run build && electron-builder --win portable --x64"
+  },
+  "devDependencies": {
+    "@fontsource-variable/inter": "^5.2.8",
+    "@fontsource/roboto-mono": "^5.2.8",
+    "@playwright/test": "^1.56.1",
+    "@types/node": "^22.18.12",
+    "@types/react": "^19.2.2",
+    "@types/react-dom": "^19.2.2",
+    "@vitejs/plugin-react": "^5.0.4",
+    "electron": "^44.10.1",
+    "electron-builder": "^26.0.12",
+    "esbuild": "^0.25.11",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.1.12",
+    "vitest": "^3.2.4",
+    "zustand": "^5.0.8"
+  },
+  "build": {
+    "appId": "au.grayguse.fterminal",
+    "productName": "GrayGuse",
+    "artifactName": "GrayGuse-F-TERMINAL-${version}-win-x64.${ext}",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "package.json",
+      "!**/*.map"
+    ],
+    "extraResources": [
+      {
+        "from": "resources/sysinfo-win.ps1",
+        "to": "sysinfo-win.ps1"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signAndEditExecutable": false
+    },
+    "portable": {
+      "requestExecutionLevel": "user"
+    }
+  },
+  "license": "UNLICENSED"
+}

@@ -1,0 +1,82 @@
+# Architecture
+
+**Stack:** Electron 44 + TypeScript + React 19 (Vite), Zustand for UI state. No native Node modules,
+so the Windows exe cross-builds from Linux and the same code runs on the future Linux build.
+
+```
+src/core/      Pure TypeScript – no Electron/UI. Reusable on Linux.
+  apps.ts          App identifiers
+  auth.ts          UserStore (scrypt hashes, username digests, per-user vault keys), SignInGuard
+  fkeys.ts         FKeyController: F1–F12 → semantic actions (PTT hold, F12 5 s hold)
+  userKeys.ts      F9–F11 user-defined actions
+  settings.ts      settings.json schema + sanitising
+  status.ts        Reading<T> model: ok | off | unavailable | simulated | no-integration
+  storage.ts       Atomic JSON writes, .bak recovery, corruption detection
+  time.ts          05OCT2026 / 2105 hrs / UTC offset formatting
+  ipcContract.ts   Typed UI ↔ main-process API
+src/hal/       Hardware Abstraction Layer
+  interfaces.ts    SystemStatusProvider, GpsProvider, UavLink, RadioLink, SatReceiver, LedControl
+  mock/            Labelled simulations (never report real connections, never transmit)
+  windows/         Windows adapters (PowerShell status helper client)
+  unavailableStatus.ts  Fallback: every reading 'unavailable'
+src/main/      Electron main process: window, F-key capture, IPC, coms kill switch, logging, paths
+src/preload/   Sandboxed, typed bridge (window.grayguse)
+src/renderer/  React UI
+  theme/           Fonts + centralised tokens (theme.css)
+  components/      StatusBar, Logo, icons
+  shell/           Shell (3-panel layout, keep-alive), AppFrame (portals, Home button), Overlays
+  screens/         Boot, Provisioning, Sign-in, Corrupt-DB
+  apps/            registry.tsx + one module per application
+resources/sysinfo-win.ps1   Windows status helper (JSON lines over stdin/stdout)
+tests/unit, tests/e2e        Vitest + Playwright-Electron
+```
+
+## Layout
+
+All screens share: **status bar** (top), **main panel** (large left – the primary working view),
+**side panel** (skinny right) and **bottom panel** (skinny bottom). On the landing page the side panel
+is the application launcher. In every other app the side panel starts with the **HOME** button in the
+same position, followed by app settings/information; the bottom panel holds contextual instructions.
+
+## Application lifecycle
+
+- An app is mounted the first time it is opened and **stays mounted until sign-out**. Inactive apps
+  are hidden (`visibility:hidden` + `inert`), so typed text, selections and scroll positions survive.
+- Each app is one React component that renders into all three panels via portals (`AppFrame`), so its
+  working state is shared across its panels.
+- Sign-out unmounts every app (fresh state for the next user). Persistent data (settings, future
+  databases) is saved explicitly, not via UI state.
+- Background work runs in the main process (status helper, future timers/LLM processes). Polling is
+  guarded so calls never stack.
+
+## Function keys
+
+1. `before-input-event` on **every** webContents (main UI and any future embedded browser tabs)
+   sees F1–F12 before the page. Key-down is observed but *not* consumed (consuming it makes Chromium
+   drop the matching key-up, which would break PTT and the F12 hold). Key-up is consumed.
+2. The renderer swallows F-keys so focused widgets never act on them.
+3. `FKeyController` (core) turns raw down/up events into actions, ignores auto-repeat, and releases
+   held keys when the window loses focus.
+4. While Quiet is active only F1, F3 and F12 act; before sign-in only F2 acts.
+
+## Status bar data sources
+
+| Indicator | Source | When unavailable |
+|---|---|---|
+| VOL | Windows Core Audio (helper) | `—` greyed |
+| WLAN | Windows Radio API + `netsh wlan` | `—` (no adapter/unparseable) vs `OFF` (disconnected) |
+| BT | Windows Radio API | `—` vs `OFF` |
+| UAV / SAT | No integration in beta | `N/A` |
+| UHF | Simulated radio | `SIM` / channel, amber |
+| Clock | System clock: local + offset, UTC | – |
+| Battery | Chromium Battery API (Windows) | `—`; `AC` when charging/no battery |
+| Timer (Office) | Office stopwatch (later milestone) | `--` |
+
+## Future integration points
+
+- **Linux:** add `src/hal/linux/*` (PipeWire/ALSA, NetworkManager, BlueZ, sysfs backlight) speaking the
+  same `SystemStatusProvider` interface; machine-wide F3 kill switch (nmcli/rfkill); auto-start session.
+- **Maps:** `MapProvider` interface (planned) so offline vector tiles (NSW+QLD coastal 300 km band)
+  and imagery sources (state government imagery, licensed providers) are interchangeable.
+- **Lookup LLM:** AI media on USB containing a portable Ollama + models; GrayGuse starts it as a child
+  process on 127.0.0.1 with `OLLAMA_MODELS` pointing at the USB, streams output, stops it on exit.

@@ -1,0 +1,139 @@
+/* Centralised theme tokens. All components use these variables. */
+:root {
+  --gg-black: #000000;
+  --gg-white: #ffffff;
+  --gg-red: #ff0000;
+  --gg-red-dim: #8a0000;
+  --gg-rule: #1c0303;
+  --gg-green: #12a512;
+  --gg-amber: #b9a700;
+  --gg-grey: #8c8c8c;
+
+  /* Layout proportions taken from the reference landing page (2000×1250). */
+  --gg-status-h: 8.3vh;
+  --gg-bottom-h: 26.5vh;
+  --gg-right-w: 28.5vw;
+  --gg-rule-w: max(3px, 0.45vh);
+
+  --gg-font: 'GG Sans', 'Segoe UI', Arial, sans-serif;
+  --gg-mono: 'GG Mono', Consolas, monospace;
+
+  /* 1rem ≈ 16px at 2000×1250, scales with the window. */
+  font-size: min(0.8vw, 1.28vh);
+}
+
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; height: 100%; overflow: hidden; background: var(--gg-black); }
+body { font-family: var(--gg-font); font-weight: 700; color: var(--gg-white); -webkit-font-smoothing: antialiased; user-select: none; }
+button { font: inherit; color: inherit; cursor: pointer; }
+input, textarea, select { font: inherit; user-select: text; }
+:focus-visible { outline: 0.25rem solid var(--gg-red); outline-offset: 0.15rem; }
+
+.gg-root { position: fixed; inset: 0; }
+.gg-root.night { filter: url(#gg-night); }
+
+/* ---------- Shell grid ---------- */
+.shell { position: absolute; inset: 0; display: grid;
+  grid-template-rows: var(--gg-status-h) 1fr var(--gg-bottom-h);
+  grid-template-columns: 1fr var(--gg-right-w);
+  background: var(--gg-rule); gap: var(--gg-rule-w); }
+.statusbar { grid-column: 1 / 3; grid-row: 1; }
+.panel-main { grid-column: 1; grid-row: 2; background: var(--gg-black); color: var(--gg-white); position: relative; overflow: hidden; }
+.panel-side { grid-column: 2; grid-row: 2; background: var(--gg-white); color: var(--gg-black); position: relative; overflow: hidden; }
+.panel-bottom { grid-column: 1 / 3; grid-row: 3; background: var(--gg-white); color: var(--gg-black); position: relative; overflow: hidden; }
+
+/* Keep-alive app layers: inactive apps stay mounted (state, scroll, text preserved) but hidden. */
+.app-layer { position: absolute; inset: 0; overflow: auto; }
+.app-layer[data-active='false'] { visibility: hidden; pointer-events: none; }
+
+/* ---------- Status bar ---------- */
+.statusbar { display: flex; align-items: stretch; background: var(--gg-rule); gap: var(--gg-rule-w); }
+.sb-sec { background: var(--gg-white); color: var(--gg-black); display: flex; align-items: center; }
+.sb-icons { flex: 0 0 23%; justify-content: space-around; padding: 0 0.6rem; }
+.sb-ind { display: flex; flex-direction: column; align-items: center; justify-content: space-between; height: 88%; min-width: 3.4rem; }
+.sb-ind .lbl { font-size: 1.05rem; font-weight: 800; letter-spacing: 0.02em; }
+.sb-ind svg { width: 3.1rem; height: 3.1rem; }
+.sb-ind .sub { font-size: 1rem; font-weight: 800; line-height: 1; min-height: 1rem; }
+.sb-ind.na svg { opacity: 0.3; }
+.c-green { color: var(--gg-green); } .c-amber { color: var(--gg-amber); } .c-red { color: var(--gg-red); } .c-grey { color: var(--gg-grey); }
+.sb-clock { flex: 1 1 49%; justify-content: space-between; padding: 0 1.4rem; }
+.sb-clock .blk { display: flex; flex-direction: column; justify-content: center; }
+.sb-clock .cap { font-size: 1.1rem; font-weight: 800; }
+.sb-clock .big { font-family: var(--gg-mono); font-weight: 700; font-size: 3.6rem; line-height: 1.05; }
+.sb-clock .unit { font-family: var(--gg-mono); font-size: 1.9rem; margin-left: 1rem; }
+.sb-clock .mid { font-family: var(--gg-mono); font-size: 1.7rem; line-height: 1.2; text-align: center; }
+.sb-clock .utc { font-family: var(--gg-mono); font-size: 1rem; color: #444; margin-left: 0.8rem; font-weight: 600; }
+.sb-session { flex: 0 0 28.5%; justify-content: space-between; padding: 0 1rem 0 2rem; gap: 1rem; }
+.sb-session .bang { color: var(--gg-red); font-size: 3.6rem; font-weight: 900; line-height: 1; }
+.sb-session .signed { font-size: 1.9rem; line-height: 1.1; text-align: center; }
+.sb-signout { border: 0.15rem solid var(--gg-black); background: var(--gg-white); padding: 0.15rem 0.4rem; font-size: 1.05rem; line-height: 1.2; text-align: center; }
+.sb-signout .r { color: var(--gg-red); }
+.sb-batt { display: flex; align-items: center; gap: 0.4rem; font-family: var(--gg-mono); font-size: 1.2rem; line-height: 1.2; }
+.sb-batt svg { width: 2rem; height: 3rem; }
+
+/* ---------- Landing ---------- */
+.landing-main { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5vh; }
+.landing-logo { width: 62%; }
+.landing-main .who { font-size: 3.1rem; }
+.landing-main .hint { font-size: 4.6rem; }
+.side-head { font-size: 2.6rem; padding: 1.2rem 1rem 0.8rem; }
+.launcher { list-style: none; margin: 1.6rem 0 0; padding: 0 1rem; }
+.launcher button { width: 100%; display: flex; justify-content: space-between; align-items: center; background: none; border: 0; padding: 0.2rem 0; font-size: 2.35rem; font-weight: 800; text-align: left; }
+.launcher button:hover .nm { text-decoration: underline; }
+.launcher svg { width: 2.8rem; height: 2.8rem; flex: none; }
+.launcher .ico { display: flex; align-items: center; gap: 0.1rem; }
+.bottom-center { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 2.6rem; line-height: 1.3; text-align: center; padding: 0 2rem; }
+
+/* ---------- App frame ---------- */
+.home-btn { display: flex; align-items: center; gap: 0.8rem; margin: 1rem; padding: 0.5rem 1.1rem; background: var(--gg-black); color: var(--gg-white); border: 0; font-size: 1.8rem; font-weight: 900; }
+.home-btn svg { width: 2.2rem; height: 2.2rem; }
+.app-title { font-size: 2.6rem; padding: 0 1rem; display: flex; align-items: center; gap: 0.8rem; }
+.app-title svg { width: 2.6rem; height: 2.6rem; }
+.side-body { padding: 1rem; font-size: 1.5rem; overflow: auto; position: absolute; top: 10.5rem; bottom: 0; left: 0; right: 0; }
+.side-body h3 { font-size: 1.6rem; margin: 1rem 0 0.4rem; border-bottom: 0.15rem solid var(--gg-black); }
+.side-body ul { margin: 0; padding-left: 1.4rem; font-weight: 600; }
+.bottom-body { height: 100%; padding: 1.4rem 2rem; font-size: 1.7rem; overflow: auto; }
+.main-body { padding: 2rem 2.4rem; font-size: 1.8rem; }
+.main-body h1 { font-size: 4rem; margin: 0 0 1rem; display: flex; align-items: center; gap: 1.2rem; }
+.main-body h1 svg { width: 4rem; height: 4rem; }
+.tag { display: inline-block; border: 0.18rem solid currentColor; padding: 0.1rem 0.6rem; font-size: 1.3rem; letter-spacing: 0.05em; }
+.tag.red { color: var(--gg-red); } .tag.amber { color: var(--gg-amber); }
+.btn { background: var(--gg-white); color: var(--gg-black); border: 0.18rem solid var(--gg-white); padding: 0.4rem 1rem; font-weight: 900; font-size: 1.5rem; }
+.btn.dark { background: var(--gg-black); color: var(--gg-white); border-color: var(--gg-black); }
+.btn.sel { background: var(--gg-red); border-color: var(--gg-red); color: var(--gg-white); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.field { width: 100%; background: #111; color: var(--gg-white); border: 0.15rem solid #555; padding: 0.6rem; font-weight: 600; font-size: 1.6rem; }
+.side-body .field { background: var(--gg-white); color: var(--gg-black); border-color: var(--gg-black); }
+.row { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
+
+/* ---------- Red screens (boot / sign-in / provisioning) ---------- */
+.red-screen { position: absolute; inset: 0; background: var(--gg-black); color: var(--gg-red); display: flex; flex-direction: column; align-items: center; }
+.red-screen .logo-top { margin-top: 8vh; width: 36vw; }
+.red-screen.boot { justify-content: center; }
+.red-screen.boot .logo-top { margin: 0; }
+.signin-form { margin-top: 18vh; display: grid; grid-template-columns: auto 48.5vw; gap: 4.3vh 1.6vw; align-items: center; }
+.signin-form label { font-size: 5rem; font-weight: 900; text-align: right; }
+.signin-form input { height: 10.2vh; background: var(--gg-red); color: var(--gg-black); border: 0; font-size: 4.2rem; font-weight: 800; padding: 0 1.6rem; caret-color: var(--gg-black); outline: none; }
+.signin-form input:focus { box-shadow: inset 0 0 0 0.35rem var(--gg-black); }
+.signin-msg { margin-top: auto; margin-bottom: 9vh; font-size: 1.75rem; font-weight: 800; text-align: center; line-height: 1.35; min-height: 7rem; }
+.prov-form { margin-top: 5vh; display: grid; grid-template-columns: auto 40vw; gap: 1.8vh 1.4vw; align-items: center; }
+.prov-form label { font-size: 2.2rem; text-align: right; }
+.prov-form input { height: 5.6vh; background: var(--gg-red); color: var(--gg-black); border: 0; font-size: 2.4rem; font-weight: 800; padding: 0 1rem; caret-color: var(--gg-black); outline: none; }
+.prov-form input:focus { box-shadow: inset 0 0 0 0.3rem var(--gg-black); }
+.red-btn { background: var(--gg-red); color: var(--gg-black); border: 0; font-size: 2.2rem; font-weight: 900; padding: 0.6rem 2.4rem; }
+.prov-note { max-width: 70vw; font-size: 1.4rem; text-align: center; line-height: 1.4; margin-top: 2vh; }
+
+/* ---------- Overlays ---------- */
+.ov-msg { position: fixed; left: 50%; top: 45%; transform: translate(-50%, -50%); background: var(--gg-black); color: var(--gg-white); border: 0.4rem solid var(--gg-white); padding: 2rem 4rem; font-size: 4.4rem; font-weight: 900; z-index: 50; text-align: center; }
+.toasts { position: fixed; left: 0; right: var(--gg-right-w); bottom: calc(var(--gg-bottom-h) + 4.5rem); flex-direction: column-reverse; display: flex; flex-direction: column; align-items: center; gap: 0.6rem; z-index: 40; pointer-events: none; }
+.toast { background: var(--gg-white); color: var(--gg-black); border: 0.3rem solid var(--gg-red); padding: 0.6rem 1.4rem; font-size: 1.6rem; font-weight: 900; max-width: 90%; text-align: center; }
+.flags { position: absolute; right: 1rem; top: 1rem; flex-direction: column; align-items: flex-end; display: flex; gap: 0.8rem; z-index: 5; }
+.flag { background: var(--gg-red); color: var(--gg-white); font-size: 1.5rem; font-weight: 900; padding: 0.4rem 1rem; }
+.flag.ptt { background: var(--gg-white); color: var(--gg-red); border: 0.3rem solid var(--gg-red); }
+.dialog-back { position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 60; display: flex; align-items: center; justify-content: center; }
+.dialog { background: var(--gg-white); color: var(--gg-black); border: 0.6rem solid var(--gg-red); width: min(80vw, 110rem); padding: 2.4rem 3rem; font-size: 1.7rem; }
+.dialog h2 { margin: 0 0 1rem; font-size: 3.4rem; color: var(--gg-red); }
+.dialog ul { margin: 0.2rem 0 0.8rem; font-weight: 600; }
+.dialog .actions { display: flex; gap: 1rem; margin-top: 1.6rem; }
+.dialog .actions .btn { border-color: var(--gg-black); }
+.quiet { position: fixed; inset: 0; background: #000; z-index: 100; cursor: none; }

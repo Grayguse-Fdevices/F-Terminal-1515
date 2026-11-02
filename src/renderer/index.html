@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'" />
+  <title>GrayGuse F-TERMINAL 1515</title>
+</head>
+<body>
+  <!-- Night mode: application-level red monochrome filter (luminance → red channel only). -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <filter id="gg-night" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="0.2126 0.7152 0.0722 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" />
+      <!-- Lift mid-tones so pure red stays legible on black and white (luminance ordering preserved). -->
+      <feComponentTransfer><feFuncR type="gamma" amplitude="1" exponent="0.5" offset="0" /></feComponentTransfer>
+    </filter>
+  </svg>
+  <div id="root"></div>
+  <script type="module" src="./main.tsx"></script>
+</body>
+</html>
