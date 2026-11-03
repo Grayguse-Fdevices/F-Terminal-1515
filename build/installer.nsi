@@ -80,6 +80,7 @@ Section "GrayGuse" SecMain
   CreateDirectory "$SMPROGRAMS\GrayGuse"
   CreateShortCut "$SMPROGRAMS\GrayGuse\GrayGuse.lnk" "$INSTDIR\GrayGuse.exe" "" "$INSTDIR\GrayGuse.exe" 0
   CreateShortCut "$SMPROGRAMS\GrayGuse\GrayGuse (windowed).lnk" "$INSTDIR\GrayGuse.exe" "--windowed" "$INSTDIR\GrayGuse.exe" 0
+  CreateShortCut "$SMPROGRAMS\GrayGuse\GrayGuse (safe graphics).lnk" "$INSTDIR\GrayGuse.exe" "--windowed --safe-graphics" "$INSTDIR\GrayGuse.exe" 0
   CreateShortCut "$SMPROGRAMS\GrayGuse\Uninstall GrayGuse.lnk" "$INSTDIR\Uninstall GrayGuse.exe"
 
   WriteRegStr HKCU "Software\GrayGuse" "InstallDir" "$INSTDIR"

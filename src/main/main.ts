@@ -41,7 +41,9 @@ registerSchemes();
 
 // Software WebGL fallback (SwiftShader) for machines without a usable GPU (and for headless tests).
 // Map rendering needs WebGL; only local content uses it in this build.
-if (process.env.GRAYGUSE_SOFTWARE_GL === '1') {
+// --safe-graphics: no GPU at all (for PCs whose graphics driver stops Chromium from painting).
+if (process.argv.includes('--safe-graphics')) app.disableHardwareAcceleration();
+if (process.env.GRAYGUSE_SOFTWARE_GL === '1' || process.argv.includes('--safe-graphics')) {
   app.commandLine.appendSwitch('use-angle', 'swiftshader');
   app.commandLine.appendSwitch('enable-unsafe-swiftshader');
 }
@@ -95,8 +97,18 @@ let quietMutedSystem = false;
 process.on('uncaughtException', (e) => log.error(`uncaught: ${e.stack ?? e}`));
 process.on('unhandledRejection', (e) => log.error(`unhandled rejection: ${String(e)}`));
 
-if (!app.requestSingleInstanceLock()) app.quit();
-app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+if (!app.requestSingleInstanceLock()) {
+  log.warn('another GrayGuse instance is already running – asking it to show its window and exiting');
+  app.quit();
+}
+app.on('second-instance', () => {
+  log.info('second launch: bringing the window to the front');
+  if (!win || win.isDestroyed()) { if (app.isReady()) createWindow(); return; }
+  if (win.isMinimized()) win.restore();
+  if (!win.isVisible()) win.show();
+  win.focus();
+});
+app.on('child-process-gone', (_e, d) => log.error(`${d.type} process gone: ${d.reason} (exit ${d.exitCode})`));
 
 /**
  * Capture F1–F12 before any page can consume them. Key-down is observed but not consumed
@@ -141,7 +153,18 @@ function createWindow() {
   });
   browser.attachGuard(win);
   win.setMenu(null);
-  win.once('ready-to-show', () => win?.show());
+  // Show as soon as the UI has painted; if that never happens (GPU/driver trouble, a stuck renderer),
+  // show the window anyway after 8 s so GrayGuse can never run invisibly.
+  const t0 = Date.now();
+  const fallback = setTimeout(() => {
+    if (win && !win.isDestroyed() && !win.isVisible()) { log.warn('ready-to-show did not fire within 8 s – showing the window anyway'); win.show(); }
+  }, 8000);
+  win.once('ready-to-show', () => { clearTimeout(fallback); log.info(`window ready after ${Date.now() - t0} ms`); win?.show(); });
+  win.webContents.on('did-fail-load', (_e, code, desc, url) => log.error(`UI failed to load (${code} ${desc}) ${url}`));
+  win.webContents.on('preload-error', (_e, p, err) => log.error(`preload error ${p}: ${err.stack ?? err}`));
+  win.webContents.on('console-message', (e) => { if (e.level === 'error') log.error(`[ui console] ${e.message.slice(0, 500)}`); });
+  win.on('unresponsive', () => log.warn('window unresponsive'));
+  win.on('responsive', () => log.info('window responsive again'));
   win.on('blur', () => win?.webContents.send('gg:focus-lost'));
   win.webContents.setWindowOpenHandler(({ url }) => { log.warn(`blocked window.open to ${url}`); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e) => e.preventDefault());
@@ -562,27 +585,35 @@ async function installMapPackTools() {
 }
 
 app.whenReady().then(async () => {
-  log.info(`GrayGuse ${app.getVersion()} starting on ${process.platform}; data=${paths.data}; windowed=${windowed}`);
-  dbState = await users.load();
-  if (dbState === 'corrupt') log.error('users.json is corrupt and no usable backup exists – sign-in disabled');
-  const s = await loadJson(paths.settings, (v): v is unknown => typeof v === 'object' && v !== null);
-  settings = s.status === 'ok' ? sanitiseSettings(s.data) : DEFAULT_SETTINGS;
-  if (s.status === 'corrupt') log.warn('settings.json corrupt – defaults used');
+  let startupError: unknown = null;
   try {
-    log.info(`GRAYGUSE PC at ${await ggfs.init((m) => log.warn(m))}`);
-    await installMapPackTools();
-  } catch (e) { log.error(String(e)); }
+    log.info(`GrayGuse ${app.getVersion()} starting on ${process.platform}; data=${paths.data}; windowed=${windowed}`);
+    dbState = await users.load();
+    if (dbState === 'corrupt') log.error('users.json is corrupt and no usable backup exists – sign-in disabled');
+    const s = await loadJson(paths.settings, (v): v is unknown => typeof v === 'object' && v !== null);
+    settings = s.status === 'ok' ? sanitiseSettings(s.data) : DEFAULT_SETTINGS;
+    if (s.status === 'corrupt') log.warn('settings.json corrupt – defaults used');
+    try {
+      log.info(`GRAYGUSE PC at ${await ggfs.init((m) => log.warn(m))}`);
+      await installMapPackTools();
+    } catch (e) { log.error(String(e)); }
 
-  installProtocols(path.join(__dirname, '../renderer'), ggfs, () => settings.imageryDir);
-  comsKill.install();
-  browser.install();
-  app.on('web-contents-created', (_e, wc) => {
-    hookFKeys(wc);
-    // Browser tabs (<webview>) get their own handler (BrowserHost): link → new tab, scripted pop-ups blocked.
-    if (wc.getType() !== 'webview') wc.setWindowOpenHandler(() => ({ action: 'deny' }));
-  });
-  registerIpc();
-  createWindow();
+    installProtocols(path.join(__dirname, '../renderer'), ggfs, () => settings.imageryDir);
+    comsKill.install();
+    browser.install();
+    app.on('web-contents-created', (_e, wc) => {
+      hookFKeys(wc);
+      // Browser tabs (<webview>) get their own handler (BrowserHost): link → new tab, scripted pop-ups blocked.
+      if (wc.getType() !== 'webview') wc.setWindowOpenHandler(() => ({ action: 'deny' }));
+    });
+    registerIpc();
+  } catch (e) {
+    startupError = e;
+    log.error(`startup failed: ${(e as Error)?.stack ?? String(e)}`);
+  }
+  // The window is always created, even after a startup error, so GrayGuse never runs invisibly.
+  try { createWindow(); log.info('window created'); } catch (e) { log.error(`createWindow failed: ${(e as Error)?.stack ?? String(e)}`); }
+  if (startupError) dialog.showErrorBox('GrayGuse – startup problem', `GrayGuse started with an error and some functions may not work.\n\n${String(startupError)}\n\nLog: ${paths.logs}`);
 });
 
 app.on('window-all-closed', () => app.quit());
