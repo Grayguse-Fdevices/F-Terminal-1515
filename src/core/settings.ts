@@ -14,10 +14,14 @@ export interface Settings {
   units: UnitSystem;
   /** Folder of the NSW imagery pack (tiles/, meta.json). Empty = not configured. */
   imageryDir: string;
+  /** Coms › Cellular: KDE Connect phone link enabled (starts at sign-in). */
+  phoneLink: boolean;
+  /** Coms › Signal: signal-cli forwarding enabled (starts at sign-in when linked). */
+  signalOn: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  version: 1, nightOnStartup: true, userKeys: DEFAULT_USER_KEYS, nightBrightnessCap: 50, nightVolumeCap: 20, units: 'metric', imageryDir: '',
+  version: 1, nightOnStartup: true, userKeys: DEFAULT_USER_KEYS, nightBrightnessCap: 50, nightVolumeCap: 20, units: 'metric', imageryDir: '', phoneLink: false, signalOn: false,
 };
 
 const pct = (v: unknown, d: number) => (typeof v === 'number' && v >= 0 && v <= 100 ? Math.round(v) : d);
@@ -32,5 +36,7 @@ export function sanitiseSettings(v: unknown): Settings {
     nightVolumeCap: pct(o.nightVolumeCap, DEFAULT_SETTINGS.nightVolumeCap),
     units: o.units === 'imperial' ? 'imperial' : 'metric',
     imageryDir: typeof o.imageryDir === 'string' ? o.imageryDir.slice(0, 400) : '',
+    phoneLink: o.phoneLink === true,
+    signalOn: o.signalOn === true,
   };
 }

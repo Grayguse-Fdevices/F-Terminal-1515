@@ -10,6 +10,11 @@ import type { RxSegment } from '../hal/interfaces';
 import type { PublicUser } from './auth';
 import type { ContactsDoc } from './contacts';
 import type { Scheme } from './colour';
+import type { BtDevice, EthernetAdapter, WlanNetwork } from './net';
+import type { Result, WlanStatus } from '../hal/network';
+import type { KdeEvent, KdeState } from '../main/kdeconnect/service';
+import type { SignalChat, SignalMessage, SignalState } from '../main/signal/service';
+export type { Result, WlanStatus, KdeEvent, KdeState, SignalChat, SignalMessage, SignalState };
 
 export interface SysInfo {
   version: string; platform: string; osRelease: string; cpu: string; cores: number; ramTotal: number; ramFree: number; uptimeSec: number;
@@ -72,6 +77,47 @@ export interface GrayGuseApi {
     lock(): Promise<void>;
     get(): Promise<ContactsDoc>;
     save(doc: ContactsDoc): Promise<ContactsDoc>;
+  };
+  net: {
+    supported(): Promise<{ supported: boolean; label: string }>;
+    wlanStatus(): Promise<WlanStatus>;
+    wlanNetworks(): Promise<{ networks: WlanNetwork[]; blocked: boolean; error?: string }>;
+    wlanProfiles(): Promise<string[]>;
+    wlanConnect(profile: string, ssid: string): Promise<Result>;
+    wlanAdd(ssid: string, password: string, authentication: string): Promise<Result>;
+    wlanRemove(profile: string): Promise<Result>;
+    wlanDisconnect(): Promise<Result>;
+    ethernet(): Promise<EthernetAdapter[] | null>;
+    bt(paired: boolean): Promise<{ devices: BtDevice[]; error?: string }>;
+    btPair(id: string, pair: boolean): Promise<Result>;
+    isolation(): Promise<{ supported: boolean; installed: boolean }>;
+    isolationSetup(): Promise<Result>;
+  };
+  kde: {
+    state(): Promise<KdeState>;
+    enable(on: boolean): Promise<KdeState>;
+    pair(id: string): Promise<boolean>;
+    answer(id: string, accept: boolean): Promise<boolean>;
+    unpair(id: string): Promise<void>;
+    dial(id: string, number: string): Promise<boolean>;
+    sms(id: string, number: string, text: string): Promise<boolean>;
+    conversations(id: string): Promise<boolean>;
+    connectTo(host: string): Promise<boolean>;
+    onState(cb: (s: KdeState) => void): () => void;
+    onEvent(cb: (e: KdeEvent) => void): () => void;
+  };
+  signal: {
+    state(): Promise<SignalState>;
+    enable(on: boolean): Promise<SignalState>;
+    link(): Promise<void>;
+    cancelLink(): Promise<void>;
+    refresh(): Promise<void>;
+    elect(chats: SignalChat[]): Promise<void>;
+    send(chatId: string, text: string): Promise<void>;
+    history(chatId: string): Promise<SignalMessage[]>;
+    qr(text: string): Promise<string>;
+    onState(cb: (s: SignalState) => void): () => void;
+    onMessage(cb: (m: SignalMessage) => void): () => void;
   };
   prefs: {
     get(): Promise<{ schemes: Scheme[]; active: string | null }>;

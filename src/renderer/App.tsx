@@ -27,6 +27,14 @@ export function App() {
     return () => { off(); clearTimeout(t); };
   }, []);
 
+  // Phone link notices anywhere in GrayGuse (incoming call, pairing request).
+  useEffect(() => api.kde.onEvent((e) => {
+    const ui = useUi.getState();
+    if (ui.screen !== 'shell') return;
+    if (e.kind === 'call' && e.event === 'ringing' && !e.cancelled) ui.toast(`INCOMING CALL: ${e.contact || ''} ${e.number}`.trim(), 'warn', 10000);
+    if (e.kind === 'pair-request') ui.toast(`PAIR REQUEST FROM ${e.name} – ACCEPT IN COMS › CELLULAR`, 'warn', 10000);
+  }), []);
+
   return (
     <>
       <div className={`gg-root${night ? ' night' : ''}`} data-testid="root" data-night={night}>

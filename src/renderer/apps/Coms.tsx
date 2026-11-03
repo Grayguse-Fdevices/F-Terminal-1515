@@ -21,9 +21,14 @@ import { fmtDateUtc, fmtHhmmUtc } from '../../core/time';
 import { GG } from '../../core/ggpc';
 import type { RxSegment } from '../../hal/interfaces';
 import { fmtKhz, hfSelection, noteName, uhfSelection, vhfSelection } from './comsModel';
+import { useWlanPage } from './coms/WlanPage';
+import { useEthernetPage } from './coms/EthernetPage';
+import { useBluetoothPage } from './coms/BluetoothPage';
+import { useCellularPage } from './coms/CellularPage';
+import { useSignalPage } from './coms/SignalPage';
 
-type View = 'select' | 'radio' | 'wifi' | 'cellular' | 'ethernet' | 'bluetooth' | 'signal';
-const CONNS: Array<[View, string]> = [['select', 'Radio UHF/VHF/HF'], ['wifi', 'Wi-Fi'], ['cellular', 'Cellular'], ['ethernet', 'Ethernet'], ['bluetooth', 'Bluetooth'], ['signal', 'Signal messaging']];
+type View = 'select' | 'radio' | 'wlan' | 'cellular' | 'ethernet' | 'bluetooth' | 'signal';
+const CONNS: Array<[View, string]> = [['select', 'Radio UHF/VHF/HF'], ['wlan', 'WLAN'], ['cellular', 'Cellular'], ['ethernet', 'Ethernet'], ['bluetooth', 'Bluetooth'], ['signal', 'Signal messaging']];
 const p2 = (n: number) => String(n).padStart(2, '0');
 
 interface Line { id: number; at: number; channel: string; kind: 'voice-text' | 'morse' | 'translation' | 'tx'; text: string; simulated: boolean }
@@ -53,7 +58,7 @@ function playSidetone(timeline: Array<[boolean, number]>, unit: number, onEnd: (
   return () => { if (!done) { done = true; clearTimeout(end); void ctx?.close(); onEnd(true); } };
 }
 
-export function Coms({ slots }: AppProps) {
+export function Coms({ slots, active }: AppProps) {
   const [view, setView] = useState<View>('select');
   const [band, setBand] = useState<RadioBand>('UHF');
   const [uhf, setUhf] = useState(11);
@@ -69,9 +74,15 @@ export function Coms({ slots }: AppProps) {
   const pttState = useUi((s) => s.ptt);
   const killed = useUi((s) => s.comsKilled);
   const quiet = useUi((s) => s.quiet);
-  const wifi = useUi((s) => s.snapshot?.wifi);
-  const [wifiPw, setWifiPw] = useState('');
   const txBox = useRef<HTMLDivElement>(null);
+
+  const back = () => setView('select');
+  const wlanPage = useWlanPage(active && view === 'wlan', back);
+  const ethPage = useEthernetPage(active && view === 'ethernet', back);
+  const btPage = useBluetoothPage(active && view === 'bluetooth', back);
+  const cellPage = useCellularPage(view === 'cellular', active, back);
+  const signalPage = useSignalPage(active && view === 'signal', back);
+  const page = view === 'wlan' ? wlanPage : view === 'ethernet' ? ethPage : view === 'bluetooth' ? btPage : view === 'cellular' ? cellPage : view === 'signal' ? signalPage : null;
 
   const selection = (b: RadioBand): RadioSelection => (b === 'UHF' ? uhfSelection(uhf) : b === 'VHF' ? vhfSelection(vhf) : hfSelection(hf, hfMode));
 
@@ -257,7 +268,7 @@ export function Coms({ slots }: AppProps) {
   };
 
   const bottomHelp = () => {
-    if (view !== 'radio') return <div><b>F4</b> push to talk · <b>F3</b> kill all connections · Radios are <span className="c-red">SIMULATED</span>.</div>;
+    if (view !== 'radio') return <div><b>F4</b> push to talk · <b>F3</b> isolate PC (all connections) · Radios are <span className="c-red">SIMULATED</span>.</div>;
     const help = band === 'UHF'
       ? { enter: 'Channel number 1–80 (type "5" or "CH5", or use ▲▼).', unit: 'Channel → frequency in MHz (476.4250–477.4125).', emerg: 'CH05 (Emergency repeater output), CH35 (Emergency repeater input)' }
       : band === 'VHF'
@@ -277,22 +288,7 @@ export function Coms({ slots }: AppProps) {
       <h1><IconRadio />Coms – Radio</h1>
       <BigBoxes items={(['UHF', 'VHF', 'HF'] as RadioBand[]).map((b) => ({ id: b, label: b, sub: b === 'UHF' ? 'CB 476–477 MHz · CH1–80' : b === 'VHF' ? 'Marine 156–162 MHz' : '1.6–30 MHz', onClick: () => openBand(b) }))} />
     </div>
-  ) : view === 'radio' ? radioMain() : view === 'wifi' ? (
-    <div className="main-body" data-testid="coms-wifi">
-      <SubHeader back="COMS" onBack={() => setView('select')} title="Wi-Fi" />
-      <p className="c-grey">Pre-filled from the current Windows connection. Saved passwords are not read back.</p>
-      <p>SSID</p>
-      <input className="field" readOnly value={wifi?.kind === 'ok' ? wifi.value.ssid : ''} placeholder={wifi?.kind === 'off' ? 'NOT CONNECTED' : 'UNAVAILABLE'} data-testid="wifi-ssid" />
-      <p>Password</p>
-      <input className="field" type="password" value={wifiPw} onChange={(e) => setWifiPw(e.target.value)} autoComplete="off" />
-      <p><button className="btn" disabled>CONNECT – NEXT BUILD</button></p>
-    </div>
-  ) : (
-    <div className="main-body">
-      <SubHeader back="COMS" onBack={() => setView('select')} title={CONNS.find((c) => c[0] === view)?.[1]} />
-      <p><span className="tag amber">PLACEHOLDER</span></p>
-    </div>
-  );
+  ) : view === 'radio' ? radioMain() : page?.main;
 
   return (
     <AppFrame
@@ -306,8 +302,9 @@ export function Coms({ slots }: AppProps) {
           ))}
         </div>
         {view === 'radio' && <><h3>{band} channels</h3><div className="chan-list" data-testid="chan-list">{channelList()}</div></>}
+        {page?.side}
       </>}
-      bottom={bottomHelp()}
+      bottom={page ? page.bottom : bottomHelp()}
     />
   );
 }

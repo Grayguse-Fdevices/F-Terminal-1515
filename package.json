@@ -25,6 +25,7 @@
     "@playwright/test": "^1.56.1",
     "@protomaps/basemaps": "^5.7.0",
     "@types/node": "^22.18.12",
+    "@types/qrcode": "^1.5.5",
     "@types/react": "^19.2.2",
     "@types/react-dom": "^19.2.2",
     "@vitejs/plugin-react": "^5.0.4",
@@ -36,6 +37,7 @@
     "mgrs": "^2.1.0",
     "pdfjs-dist": "^5.4.296",
     "pmtiles": "^4.3.0",
+    "qrcode": "^1.5.4",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "resedit": "^2.0.3",
@@ -72,6 +74,10 @@
       {
         "from": "resources/icon.png",
         "to": "icon.png"
+      },
+      {
+        "from": "resources/net-isolation",
+        "to": "net-isolation"
       }
     ],
     "afterPack": "./scripts/after-pack.mjs",

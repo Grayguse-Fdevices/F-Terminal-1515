@@ -53,10 +53,85 @@ try {
   [Windows.Devices.Radios.Radio,Windows.System.Devices,ContentType=WindowsRuntime] | Out-Null
 } catch { $radioError = "Radio API unavailable: $($_.Exception.Message)" }
 
-function Await-WinRt($op, [Type]$resultType) {
+function Await-WinRt($op, [Type]$resultType, [int]$timeoutMs = 5000) {
   $task = $script:asTaskGeneric.MakeGenericMethod($resultType).Invoke($null, @($op))
-  if (-not $task.Wait(5000)) { throw 'Windows radio API timed out' }
+  if (-not $task.Wait($timeoutMs)) { throw 'Windows API timed out' }
   $task.Result
+}
+
+# ---------------- Beta 3: WLAN / Ethernet / Bluetooth (raw data returned; parsed by GrayGuse) ----------------
+function Netsh([string[]]$a) { ((& netsh.exe @a) 2>&1 | Out-String) }
+
+function Get-IpConfig([string]$alias) {
+  try {
+    $c = Get-NetIPConfiguration -InterfaceAlias $alias -ErrorAction Stop
+    @{
+      ipv4 = @($c.IPv4Address | ForEach-Object { "$($_.IPAddress)/$($_.PrefixLength)" })
+      ipv6 = @($c.IPv6Address | ForEach-Object { "$($_.IPAddress)" })
+      gateway = @($c.IPv4DefaultGateway | ForEach-Object { "$($_.NextHop)" })
+      dns = @($c.DNSServer | Where-Object { $_.AddressFamily -eq 2 } | ForEach-Object { $_.ServerAddresses } | Select-Object -Unique)
+    }
+  } catch { $null }
+}
+
+function Get-Ethernet {
+  $out = @()
+  foreach ($a in (Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.PhysicalMediaType -eq '802.3' -or $_.MediaType -eq '802.3' })) {
+    $st = Get-NetAdapterStatistics -Name $a.Name -ErrorAction SilentlyContinue
+    $out += @{ name = $a.Name; description = $a.InterfaceDescription; status = "$($a.Status)"; linkSpeed = "$($a.LinkSpeed)"; mac = "$($a.MacAddress)";
+      rxBytes = [int64]($st.ReceivedBytes); txBytes = [int64]($st.SentBytes); ip = (Get-IpConfig $a.Name) }
+  }
+  ,$out
+}
+
+function Get-WlanAdapter {
+  $a = Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.PhysicalMediaType -match '802\.11' -or $_.NdisPhysicalMedium -eq 9 } | Select-Object -First 1
+  if ($null -eq $a) { return $null }
+  @{ name = $a.Name; mac = "$($a.MacAddress)"; status = "$($a.Status)"; linkSpeed = "$($a.LinkSpeed)"; ip = (Get-IpConfig $a.Name) }
+}
+
+function Add-WlanProfile([string]$xml) {
+  $f = Join-Path $env:TEMP ("gg-wlan-" + [guid]::NewGuid().ToString() + '.xml')
+  try {
+    Set-Content -Path $f -Value $xml -Encoding UTF8
+    $o = Netsh @('wlan', 'add', 'profile', "filename=$f", 'user=current')
+    @{ ok = ($LASTEXITCODE -eq 0); detail = $o.Trim() }
+  } finally { Remove-Item -Force -ErrorAction SilentlyContinue $f }
+}
+
+function Load-BtTypes {
+  [Windows.Devices.Enumeration.DeviceInformation,Windows.Devices.Enumeration,ContentType=WindowsRuntime] | Out-Null
+  [Windows.Devices.Bluetooth.BluetoothDevice,Windows.Devices.Bluetooth,ContentType=WindowsRuntime] | Out-Null
+  [Windows.Devices.Bluetooth.BluetoothLEDevice,Windows.Devices.Bluetooth,ContentType=WindowsRuntime] | Out-Null
+}
+
+function Get-BtDevices([bool]$paired) {
+  if ($radioError) { throw $radioError }
+  Load-BtTypes
+  $T = [Windows.Devices.Enumeration.DeviceInformationCollection]
+  $list = @()
+  $sels = @(
+    @{ kind = 'classic'; sel = [Windows.Devices.Bluetooth.BluetoothDevice]::GetDeviceSelectorFromPairingState($paired) },
+    @{ kind = 'le'; sel = [Windows.Devices.Bluetooth.BluetoothLEDevice]::GetDeviceSelectorFromPairingState($paired) }
+  )
+  foreach ($s in $sels) {
+    $found = Await-WinRt ([Windows.Devices.Enumeration.DeviceInformation]::FindAllAsync($s.sel)) $T 15000
+    foreach ($d in $found) { if ($d.Name) { $list += @{ id = $d.Id; name = $d.Name; kind = $s.kind; paired = $d.Pairing.IsPaired; canPair = $d.Pairing.CanPair } } }
+  }
+  ,$list
+}
+
+function Set-BtPairing([string]$id, [bool]$pair) {
+  if ($radioError) { throw $radioError }
+  Load-BtTypes
+  $d = Await-WinRt ([Windows.Devices.Enumeration.DeviceInformation]::CreateFromIdAsync($id)) ([Windows.Devices.Enumeration.DeviceInformation]) 10000
+  if ($pair) {
+    $r = Await-WinRt ($d.Pairing.PairAsync()) ([Windows.Devices.Enumeration.DevicePairingResult]) 30000
+    @{ ok = ("$($r.Status)" -eq 'Paired' -or "$($r.Status)" -eq 'AlreadyPaired'); detail = "$($r.Status)" }
+  } else {
+    $r = Await-WinRt ($d.Pairing.UnpairAsync()) ([Windows.Devices.Enumeration.DeviceUnpairingResult]) 15000
+    @{ ok = ("$($r.Status)" -eq 'Unpaired' -or "$($r.Status)" -eq 'AlreadyUnpaired'); detail = "$($r.Status)" }
+  }
 }
 
 # F3: switch Wi-Fi / Bluetooth radios. Requires Windows Settings > Privacy > Radios "Let apps control device radios".
@@ -159,6 +234,18 @@ while ($true) {
       'setRadio'      { Set-Radio ([string]$req.kind) ([bool]$req.on) }
       'wifiDisconnect' { Disconnect-Wifi }
       'wifiConnect'   { Connect-Wifi ([string]$req.profile) }
+      'wlanInterfaces' { @{ text = (Netsh @('wlan', 'show', 'interfaces')); adapter = (Get-WlanAdapter) } }
+      'wlanNetworks'  { @{ text = (Netsh @('wlan', 'show', 'networks', 'mode=bssid')) } }
+      'wlanProfiles'  { @{ text = (Netsh @('wlan', 'show', 'profiles')) } }
+      'wlanConnectTo' { $o = Netsh @('wlan', 'connect', "name=$([string]$req.profile)", "ssid=$([string]$req.ssid)"); @{ ok = ($LASTEXITCODE -eq 0); detail = $o.Trim() } }
+      'wlanAddProfile' { Add-WlanProfile ([string]$req.xml) }
+      'wlanDeleteProfile' { $o = Netsh @('wlan', 'delete', 'profile', "name=$([string]$req.profile)"); @{ ok = ($LASTEXITCODE -eq 0); detail = $o.Trim() } }
+      'ethernet'      { @{ adapters = (Get-Ethernet) } }
+      'btDevices'     { @{ devices = (Get-BtDevices ([bool]$req.paired)) } }
+      'btPair'        { Set-BtPairing ([string]$req.id) $true }
+      'btUnpair'      { Set-BtPairing ([string]$req.id) $false }
+      'runTask'       { $o = (& schtasks.exe /Run /TN ([string]$req.task)) 2>&1 | Out-String; @{ ok = ($LASTEXITCODE -eq 0); detail = $o.Trim() } }
+      'queryTask'     { (& schtasks.exe /Query /TN ([string]$req.task)) 2>&1 | Out-Null; @{ ok = ($LASTEXITCODE -eq 0) } }
       'setBrightness' { try { Set-Brightness ([int]$req.level) } catch { Unavailable "Brightness could not be set: $($_.Exception.Message)" } }
       default         { throw "unknown command $($req.cmd)" }
     }

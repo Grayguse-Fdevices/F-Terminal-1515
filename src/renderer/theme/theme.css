@@ -367,3 +367,17 @@ input, textarea, select { font: inherit; user-select: text; }
 .star { color: var(--gg-amber); }
 .preview-panels { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: 0.2rem solid #555; width: 40rem; height: 10rem; }
 .preview-panels > div { display: flex; align-items: center; justify-content: center; font-weight: 700; }
+/* Coms pages (Beta 3) */
+.net-list { display: grid; gap: 0.4rem; margin-bottom: 1rem; }
+.net-row { display: flex; align-items: center; gap: 1rem; border: 0.12rem solid #333; padding: 0.4rem 0.8rem; }
+.bars { display: inline-flex; align-items: flex-end; gap: 0.15rem; } .bars i { width: 0.45rem; background: #444; display: inline-block; } .bars i.on { background: #00c000; }
+.bars small { margin-left: 0.4rem; color: #aaa; }
+.eth-none { font-size: 2.6rem; color: var(--gg-amber); border: 0.2rem solid var(--gg-amber); padding: 1.4rem; margin-top: 2rem; text-align: center; }
+.cell-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6rem; }
+.dialler { display: grid; gap: 0.6rem; margin-top: 1rem; max-width: 34rem; }
+.dial-num { font-size: 2.6rem; text-align: center; }
+.dial-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; } .dial-keys .btn { font-size: 2rem; padding: 0.6rem 0; }
+.sms-list { display: grid; gap: 0.4rem; max-height: 40vh; overflow: auto; font-weight: 400; user-select: text; }
+.contact-edit { display: grid; gap: 0.6rem; }
+.qr { width: 26rem; background: #fff; padding: 0.8rem; } .qr svg { width: 100%; height: auto; display: block; }
+.tabs { margin: 0.8rem 0; }

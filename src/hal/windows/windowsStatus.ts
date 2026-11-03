@@ -60,12 +60,15 @@ export class WindowsStatusProvider implements SystemStatusProvider {
     if (msg.ok) p.resolve(msg.data); else p.reject(new Error(msg.error ?? 'helper error'));
   }
 
-  private call(cmd: string, args: Record<string, unknown> = {}): Promise<unknown> {
+  /** Generic helper request (used by WindowsNetworkControl). */
+  request(cmd: string, args: Record<string, unknown> = {}, timeoutMs = 75_000): Promise<unknown> { return this.call(cmd, args, timeoutMs); }
+
+  private call(cmd: string, args: Record<string, unknown> = {}, timeoutMs = TIMEOUT_MS): Promise<unknown> {
     const p = this.ensure();
     if (!p) return Promise.reject(new Error(this.lastError));
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => { this.pending.delete(id); reject(new Error('helper timed out')); }, TIMEOUT_MS);
+      const timer = setTimeout(() => { this.pending.delete(id); reject(new Error('helper timed out')); }, timeoutMs);
       this.pending.set(id, { resolve, reject, timer });
       p.stdin.write(JSON.stringify({ id, cmd, ...args }) + '\n');
     });

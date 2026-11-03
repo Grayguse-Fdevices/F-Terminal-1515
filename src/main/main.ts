@@ -16,6 +16,7 @@ import type { SystemStatusProvider } from '../hal/interfaces';
 import { MockSatReceiver, MockUavLink, SimulatedRadio, UnsupportedLeds } from '../hal/mock/mockDevices';
 import { UnavailableStatusProvider } from '../hal/unavailableStatus';
 import { WindowsStatusProvider } from '../hal/windows/windowsStatus';
+import { PlaceholderNetworkControl, WindowsNetworkControl, type NetworkControl } from '../hal/network';
 import { Logger } from './logger';
 import { resolvePaths, resourcePath } from './paths';
 import { ComsKill } from './comsKill';
@@ -26,6 +27,9 @@ import { LlmService } from './llm';
 import { NavService } from './nav';
 import { ContactsVault } from './contacts';
 import { PrefsStore } from './prefs';
+import { KdeConnectService } from './kdeconnect/service';
+import { SignalService, findSignalCli } from './signal/service';
+import QRCode from 'qrcode';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
 import type { PowerAction, SysInfo } from '../core/ipcContract';
@@ -52,6 +56,9 @@ let settings: Settings = DEFAULT_SETTINGS;
 const status: SystemStatusProvider = process.platform === 'win32'
   ? new WindowsStatusProvider(resourcePath('sysinfo-win.ps1'), (m) => log.warn(m))
   : new UnavailableStatusProvider(`No ${process.platform} status adapter in this beta (Windows testbench only)`);
+/** Separate helper process for slow network operations (scans, pairing) so the status bar never stalls. */
+const netHelper = process.platform === 'win32' ? new WindowsStatusProvider(resourcePath('sysinfo-win.ps1'), (m) => log.warn(`net helper: ${m}`)) : null;
+const network: NetworkControl = netHelper ? new WindowsNetworkControl((c, a) => netHelper.request(c, a)) : new PlaceholderNetworkControl();
 const uav = new MockUavLink();
 const radio = new SimulatedRadio();
 const sat = new MockSatReceiver();
@@ -61,11 +68,14 @@ const ggfs = new GgFs();
 const medical = new MedicalVault(users, ggfs);
 const nav = new NavService(ggfs, comsKill);
 const contacts = new ContactsVault(users, ggfs);
+const kde = new KdeConnectService({ dir: path.join(paths.data, 'kdeconnect'), deviceName: 'GrayGuse F-Terminal', log: (m) => log.info(m) });
+kde.on('state', (st) => win?.webContents.send('gg:kde-state', st));
+kde.on('event', (ev) => win?.webContents.send('gg:kde-event', ev));
+const signal = new SignalService(path.join(paths.data, 'signal-cli'), () => findSignalCli(ggfs.root), (m) => log.info(m));
+signal.on('state', (st) => win?.webContents.send('gg:signal-state', st));
+signal.on('message', (m) => win?.webContents.send('gg:signal-message', m));
 const prefs = new PrefsStore(paths.data);
 const llm = new LlmService(ggfs, (m) => log.info(m), (s) => win?.webContents.send('gg:llm-status', s));
-
-/** Radios GrayGuse switched off on F3 (only these are restored). */
-let killedRadios: { wifiRadio: boolean; wifiProfile: string | null; bt: boolean } = { wifiRadio: false, wifiProfile: null, bt: false };
 
 let win: BrowserWindow | null = null;
 let quietMutedSystem = false;
@@ -131,40 +141,69 @@ function authed<A extends unknown[], R>(fn: (...a: A) => R) {
   return (_e: unknown, ...a: A) => { requireSession(); return fn(...a); };
 }
 
+/** What F3 changed, so restoring returns the PC to exactly its previous state. */
+interface KillState { isolated: boolean; wifiRadio: boolean; wifiProfile: string | null; bt: boolean; kde: boolean; signal: boolean }
+let killState: KillState | null = null;
+
+/**
+ * F3 – isolate the PC: block all GrayGuse traffic, stop phone link / Signal / simulated links, switch off every
+ * network adapter (Ethernet, WLAN, cellular) via the installed SYSTEM task, and turn the Bluetooth radio off.
+ * Pressing F3 again restores exactly what was changed.
+ */
 async function setComsKilled(killed: boolean): Promise<ComsKillResult> {
   const details: string[] = [];
-  if (killed) {
+  if (killed && !killState) {
     comsKill.set(true);
+    const st: KillState = { isolated: false, wifiRadio: false, wifiProfile: null, bt: false, kde: kde.running, signal: signal.state().running };
+    kde.stop(); signal.stop();
     await radio.disconnect(); await uav.disconnect(); await sat.disconnect();
     details.push('GRAYGUSE LINKS CUT');
     const snap = await status.snapshot();
-    // WLAN: switch the radio off; if Windows refuses, disconnect the network instead.
-    killedRadios = { wifiRadio: false, wifiProfile: null, bt: false };
-    if (snap.wifi.kind === 'ok') {
+    if (await network.isolationInstalled()) {
+      const r = await network.runIsolation('Isolate');
+      st.isolated = r.ok;
+      details.push(r.ok ? 'ETHERNET + WLAN + CELLULAR ADAPTERS OFF' : 'ADAPTER ISOLATION FAILED');
+      if (!r.ok) log.warn(`F3 isolate task: ${r.detail}`);
+    } else {
+      details.push(process.platform === 'win32' ? 'ETHERNET: NOT ISOLATED – SET UP IN SYSFUNC' : 'ETHERNET: LINUX BUILD *');
+    }
+    if (!st.isolated && snap.wifi.kind === 'ok') {
       const r = await status.setRadio('WiFi', false);
-      if (r.ok) { killedRadios.wifiRadio = true; details.push('WLAN OFF'); }
+      if (r.ok) { st.wifiRadio = true; details.push('WLAN OFF'); }
       else {
         const d = await status.wifiDisconnect();
-        if (d.ok) { killedRadios.wifiProfile = d.profile; details.push('WLAN DISCONNECTED'); }
-        else details.push('WLAN: NOT CONTROLLABLE');
-        log.warn(`F3 wifi radio: ${r.detail}; disconnect: ${d.detail}`);
+        if (d.ok) { st.wifiProfile = d.profile; details.push('WLAN DISCONNECTED'); } else details.push('WLAN: NOT CONTROLLABLE');
+        log.warn(`F3 wlan radio: ${r.detail}; disconnect: ${d.detail}`);
       }
-    } else details.push(snap.wifi.kind === 'off' ? 'WLAN ALREADY OFF' : 'WLAN: UNAVAILABLE');
+    } else if (!st.isolated) details.push(snap.wifi.kind === 'off' ? 'WLAN ALREADY OFF' : 'WLAN: UNAVAILABLE');
     if (snap.bluetooth.kind === 'ok') {
       const r = await status.setRadio('Bluetooth', false);
-      if (r.ok) { killedRadios.bt = true; details.push('BT OFF'); } else { details.push('BT: NOT CONTROLLABLE'); log.warn(`F3 bt: ${r.detail}`); }
+      if (r.ok) { st.bt = true; details.push('BT OFF'); } else { details.push('BT: NOT CONTROLLABLE'); log.warn(`F3 bt: ${r.detail}`); }
     } else details.push(snap.bluetooth.kind === 'off' ? 'BT ALREADY OFF' : 'BT: UNAVAILABLE');
-  } else {
+    killState = st;
+  } else if (!killed && killState) {
+    const st = killState;
+    if (st.isolated) { const r = await network.runIsolation('Restore'); details.push(r.ok ? 'NETWORK ADAPTERS RESTORED' : 'ADAPTERS: RESTORE FAILED – SEE SYSFUNC'); }
+    if (st.wifiRadio) { const r = await status.setRadio('WiFi', true); details.push(r.ok ? 'WLAN ON' : 'WLAN: TURN ON MANUALLY'); }
+    else if (st.wifiProfile) { const r = await status.wifiConnect(st.wifiProfile); details.push(r.ok ? 'WLAN RECONNECTING' : 'WLAN: RECONNECT MANUALLY'); }
+    if (st.bt) { const r = await status.setRadio('Bluetooth', true); details.push(r.ok ? 'BT ON' : 'BT: TURN ON MANUALLY'); }
     comsKill.set(false);
+    if (st.kde) await kde.start();
+    if (st.signal) void signal.start();
     details.push('GRAYGUSE LINKS PERMITTED');
-    if (killedRadios.wifiRadio) { const r = await status.setRadio('WiFi', true); details.push(r.ok ? 'WLAN ON' : 'WLAN: TURN ON MANUALLY'); }
-    else if (killedRadios.wifiProfile) { const r = await status.wifiConnect(killedRadios.wifiProfile); details.push(r.ok ? 'WLAN RECONNECTING' : 'WLAN: RECONNECT MANUALLY'); }
-    if (killedRadios.bt) { const r = await status.setRadio('Bluetooth', true); details.push(r.ok ? 'BT ON' : 'BT: TURN ON MANUALLY'); }
-    killedRadios = { wifiRadio: false, wifiProfile: null, bt: false };
+    killState = null;
   }
   log.info(`coms kill ${killed ? 'ENGAGED' : 'RELEASED'}: ${details.join(', ')}`);
   return { killed: comsKill.killed, details };
 }
+
+/** Start the phone link / Signal for the signed-in session if enabled; stop them at sign-out. */
+async function startUserServices() {
+  if (comsKill.killed) return;
+  if (settings.phoneLink) await kde.start();
+  if (settings.signalOn) void signal.start();
+}
+function stopUserServices() { kde.stop(); signal.stop(); }
 
 function registerIpc() {
   // ---- auth
@@ -189,6 +228,7 @@ function registerIpc() {
       guard.reset();
       currentSession = { userNumber: r.user.number, rights: r.user.rights, startedAt: Date.now() };
       log.info(`sign-in: user ${r.user.number}`);
+      void startUserServices();
       return { ok: true, session: currentSession };
     }
     const f = guard.recordFailure();
@@ -204,6 +244,7 @@ function registerIpc() {
     currentSession = null;
     medical.lock();
     contacts.lock();
+    stopUserServices();
     llm.stop();
     await radio.pttUp();
   });
@@ -308,6 +349,63 @@ function registerIpc() {
   ipcMain.handle('contacts:get', authed(() => contacts.read()));
   ipcMain.handle('contacts:save', authed((d: unknown) => contacts.write(d)));
 
+  // ---- network control (WLAN / Ethernet / Bluetooth / isolation)
+  ipcMain.handle('net:supported', authed(() => ({ supported: network.supported, label: network.label })));
+  ipcMain.handle('net:wlanStatus', authed(() => network.wlanStatus()));
+  ipcMain.handle('net:wlanNetworks', authed(() => network.wlanNetworks()));
+  ipcMain.handle('net:wlanProfiles', authed(() => network.wlanProfiles()));
+  ipcMain.handle('net:wlanConnect', authed((p: string, ssid: string) => network.wlanConnect(String(p), String(ssid))));
+  ipcMain.handle('net:wlanAdd', authed((ssid: string, pw: string, auth: string) => network.wlanAdd(String(ssid).slice(0, 32), String(pw), String(auth))));
+  ipcMain.handle('net:wlanRemove', authed((p: string) => network.wlanRemove(String(p))));
+  ipcMain.handle('net:wlanDisconnect', authed(async () => { const d = await status.wifiDisconnect(); return { ok: d.ok, detail: d.detail }; }));
+  ipcMain.handle('net:ethernet', authed(() => network.ethernet()));
+  ipcMain.handle('net:bt', authed(async (paired: boolean) => { try { return { devices: await network.btDevices(!!paired) }; } catch (e) { return { devices: [], error: String((e as Error).message ?? e) }; } }));
+  ipcMain.handle('net:btPair', authed((id: string, pair: boolean) => network.btPair(String(id), !!pair)));
+  ipcMain.handle('net:isolation', authed(async () => ({ supported: network.supported, installed: await network.isolationInstalled() })));
+  ipcMain.handle('net:isolationSetup', authed(async () => {
+    if (process.platform !== 'win32') return { ok: false, detail: 'LINUX BUILD *' };
+    const ps1 = resourcePath(path.join('net-isolation', 'SETUP-NETWORK-ISOLATION.ps1'));
+    const src = resourcePath(path.join('net-isolation', 'GrayGuse-NetIsolation.ps1'));
+    const inner = `-NoProfile -ExecutionPolicy Bypass -File "${ps1}" -Source "${src}"`.replace(/'/g, "''");
+    return new Promise((resolve) => {
+      const p = spawn('powershell.exe', ['-NoProfile', '-Command', `Start-Process powershell.exe -Verb RunAs -Wait -ArgumentList '${inner}'`], { windowsHide: true });
+      p.on('error', (e) => resolve({ ok: false, detail: e.message }));
+      p.on('exit', (code) => resolve({ ok: code === 0, detail: code === 0 ? 'SETUP FINISHED' : 'SETUP CANCELLED OR FAILED' }));
+    });
+  }));
+
+  // ---- phone link (KDE Connect protocol)
+  ipcMain.handle('kde:state', authed(() => kde.state()));
+  ipcMain.handle('kde:enable', authed(async (on: boolean) => {
+    settings = sanitiseSettings({ ...settings, phoneLink: !!on });
+    await saveJson(paths.settings, settings);
+    if (on && !comsKill.killed) await kde.start(); else if (!on) kde.stop();
+    return kde.state();
+  }));
+  ipcMain.handle('kde:pair', authed((id: string) => kde.requestPair(String(id))));
+  ipcMain.handle('kde:answer', authed((id: string, a: boolean) => kde.answerPair(String(id), !!a)));
+  ipcMain.handle('kde:unpair', authed((id: string) => kde.unpair(String(id))));
+  ipcMain.handle('kde:dial', authed((id: string, n: string) => kde.dial(String(id), String(n))));
+  ipcMain.handle('kde:sms', authed((id: string, n: string, t: string) => kde.sendSms(String(id), String(n).slice(0, 32), String(t).slice(0, 1600))));
+  ipcMain.handle('kde:conversations', authed((id: string) => kde.requestConversations(String(id))));
+  ipcMain.handle('kde:connectTo', authed((h: string) => (/^[0-9a-fA-F.:]{3,45}$/.test(String(h)) ? kde.connectTo(String(h)) : false)));
+
+  // ---- Signal (signal-cli)
+  ipcMain.handle('signal:state', authed(() => signal.state()));
+  ipcMain.handle('signal:enable', authed(async (on: boolean) => {
+    settings = sanitiseSettings({ ...settings, signalOn: !!on });
+    await saveJson(paths.settings, settings);
+    if (on && !comsKill.killed) await signal.start(); else if (!on) signal.stop();
+    return signal.state();
+  }));
+  ipcMain.handle('signal:link', authed(() => { if (comsKill.killed) throw new Error('COMS KILLED (F3)'); signal.link(); }));
+  ipcMain.handle('signal:cancelLink', authed(() => signal.cancelLink()));
+  ipcMain.handle('signal:refresh', authed(() => signal.refreshChats()));
+  ipcMain.handle('signal:elect', authed((c: Array<{ id: string; name: string; group: boolean }>) => signal.setElected(Array.isArray(c) ? c : [])));
+  ipcMain.handle('signal:send', authed((c: string, t: string) => signal.send(String(c), String(t).slice(0, 4000))));
+  ipcMain.handle('signal:history', authed((c: string) => signal.history(String(c))));
+  ipcMain.handle('signal:qr', authed((t: string) => QRCode.toString(String(t).slice(0, 2000), { type: 'svg', margin: 1, errorCorrectionLevel: 'M' })));
+
   // ---- per-user preferences
   ipcMain.handle('prefs:get', () => prefs.get(requireSession().userNumber));
   ipcMain.handle('prefs:set', (_e, v: unknown) => prefs.set(requireSession().userNumber, v));
@@ -408,10 +506,12 @@ app.whenReady().then(async () => {
 
 app.on('window-all-closed', () => app.quit());
 app.on('will-quit', () => {
+  stopUserServices();
   llm.stop();
   medical.lock();
   contacts.lock();
   status.dispose();
+  netHelper?.dispose();
   log.info('GrayGuse shut down');
   log.close();
 });
