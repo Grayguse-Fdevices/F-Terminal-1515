@@ -43,11 +43,21 @@ export async function signIn(page: Page, username = TEST_USER.username, password
   await page.getByTestId('password').press('Enter');
 }
 
-export async function ready(e: Env): Promise<{ app: ElectronApplication; page: Page }> {
+/** After the admin signs in, Beta 3 asks once to set up shared contacts – choose LATER (or set it up). */
+export async function dismissContactsSetup(page: Page, setUp = false) {
+  const d = page.getByTestId('dialog-contacts-setup');
+  try { await d.waitFor({ timeout: 4000 }); } catch { return; }
+  if (setUp) { await page.getByTestId('contacts-setup-key').fill(TEST_USER.key); await page.getByTestId('contacts-setup-ok').click(); }
+  else await page.getByTestId('contacts-setup-later').click();
+  await expect(d).toBeHidden();
+}
+
+export async function ready(e: Env, opts: { setUpContacts?: boolean } = {}): Promise<{ app: ElectronApplication; page: Page }> {
   const r = await launch(e);
   await provision(r.page);
   await signIn(r.page);
   await expect(r.page.getByTestId('landing')).toBeVisible();
+  await dismissContactsSetup(r.page, opts.setUpContacts);
   return r;
 }
 

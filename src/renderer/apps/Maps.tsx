@@ -282,7 +282,7 @@ export function Maps({ slots, active }: AppProps) {
   const showMap = view === 'explore' || view === 'routes';
   const main = (
     <div className="maps-main" data-testid="app-maps">
-      <div className="map-area" style={{ visibility: showMap ? 'visible' : 'hidden' }}>
+      <div className="map-area" style={{ visibility: showMap ? 'inherit' : 'hidden' }}>
         <SubHeader back="MAPS" onBack={() => { setMode('pan'); setView('home'); }} title={view === 'routes' ? 'Saved Routes' : 'Explore'} right={view === 'routes' ? <button className="btn" onClick={newRoute} data-testid="route-new">NEW ROUTE</button> : undefined} />
         {toolbar}
         <div className={`map-holder${view === 'routes' && route ? ' with-panel' : ''}${mode !== 'pan' ? ' picking' : ''}`} ref={holder} data-testid="map" />

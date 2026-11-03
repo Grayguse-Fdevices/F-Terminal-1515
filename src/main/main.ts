@@ -24,6 +24,11 @@ import { installProtocols, registerSchemes } from './protocols';
 import { MedicalVault } from './medical';
 import { LlmService } from './llm';
 import { NavService } from './nav';
+import { ContactsVault } from './contacts';
+import { PrefsStore } from './prefs';
+import os from 'node:os';
+import { spawn } from 'node:child_process';
+import type { PowerAction, SysInfo } from '../core/ipcContract';
 
 registerSchemes();
 
@@ -55,6 +60,8 @@ const comsKill = new ComsKill();
 const ggfs = new GgFs();
 const medical = new MedicalVault(users, ggfs);
 const nav = new NavService(ggfs, comsKill);
+const contacts = new ContactsVault(users, ggfs);
+const prefs = new PrefsStore(paths.data);
 const llm = new LlmService(ggfs, (m) => log.info(m), (s) => win?.webContents.send('gg:llm-status', s));
 
 /** Radios GrayGuse switched off on F3 (only these are restored). */
@@ -131,18 +138,18 @@ async function setComsKilled(killed: boolean): Promise<ComsKillResult> {
     await radio.disconnect(); await uav.disconnect(); await sat.disconnect();
     details.push('GRAYGUSE LINKS CUT');
     const snap = await status.snapshot();
-    // Wi-Fi: switch the radio off; if Windows refuses, disconnect the network instead.
+    // WLAN: switch the radio off; if Windows refuses, disconnect the network instead.
     killedRadios = { wifiRadio: false, wifiProfile: null, bt: false };
     if (snap.wifi.kind === 'ok') {
       const r = await status.setRadio('WiFi', false);
-      if (r.ok) { killedRadios.wifiRadio = true; details.push('WI-FI OFF'); }
+      if (r.ok) { killedRadios.wifiRadio = true; details.push('WLAN OFF'); }
       else {
         const d = await status.wifiDisconnect();
-        if (d.ok) { killedRadios.wifiProfile = d.profile; details.push('WI-FI DISCONNECTED'); }
-        else details.push('WI-FI: NOT CONTROLLABLE');
+        if (d.ok) { killedRadios.wifiProfile = d.profile; details.push('WLAN DISCONNECTED'); }
+        else details.push('WLAN: NOT CONTROLLABLE');
         log.warn(`F3 wifi radio: ${r.detail}; disconnect: ${d.detail}`);
       }
-    } else details.push(snap.wifi.kind === 'off' ? 'WI-FI ALREADY OFF' : 'WI-FI: UNAVAILABLE');
+    } else details.push(snap.wifi.kind === 'off' ? 'WLAN ALREADY OFF' : 'WLAN: UNAVAILABLE');
     if (snap.bluetooth.kind === 'ok') {
       const r = await status.setRadio('Bluetooth', false);
       if (r.ok) { killedRadios.bt = true; details.push('BT OFF'); } else { details.push('BT: NOT CONTROLLABLE'); log.warn(`F3 bt: ${r.detail}`); }
@@ -150,8 +157,8 @@ async function setComsKilled(killed: boolean): Promise<ComsKillResult> {
   } else {
     comsKill.set(false);
     details.push('GRAYGUSE LINKS PERMITTED');
-    if (killedRadios.wifiRadio) { const r = await status.setRadio('WiFi', true); details.push(r.ok ? 'WI-FI ON' : 'WI-FI: TURN ON MANUALLY'); }
-    else if (killedRadios.wifiProfile) { const r = await status.wifiConnect(killedRadios.wifiProfile); details.push(r.ok ? 'WI-FI RECONNECTING' : 'WI-FI: RECONNECT MANUALLY'); }
+    if (killedRadios.wifiRadio) { const r = await status.setRadio('WiFi', true); details.push(r.ok ? 'WLAN ON' : 'WLAN: TURN ON MANUALLY'); }
+    else if (killedRadios.wifiProfile) { const r = await status.wifiConnect(killedRadios.wifiProfile); details.push(r.ok ? 'WLAN RECONNECTING' : 'WLAN: RECONNECT MANUALLY'); }
     if (killedRadios.bt) { const r = await status.setRadio('Bluetooth', true); details.push(r.ok ? 'BT ON' : 'BT: TURN ON MANUALLY'); }
     killedRadios = { wifiRadio: false, wifiProfile: null, bt: false };
   }
@@ -196,6 +203,7 @@ function registerIpc() {
     if (currentSession) log.info(`sign-out: user ${currentSession.userNumber}`);
     currentSession = null;
     medical.lock();
+    contacts.lock();
     llm.stop();
     await radio.pttUp();
   });
@@ -235,6 +243,74 @@ function registerIpc() {
   });
   ipcMain.handle('sys:setComsKilled', (_e, killed: boolean) => setComsKilled(!!killed));
   ipcMain.handle('sys:quit', () => app.quit());
+  const clamp = (v: unknown) => Math.min(100, Math.max(0, Math.round(Number(v) || 0)));
+  ipcMain.handle('sys:setVolume', authed((l: number) => status.setVolume(clamp(l))));
+  ipcMain.handle('sys:setMute', authed((m: boolean) => status.setMute(!!m)));
+  ipcMain.handle('sys:setBrightness', authed((l: number) => status.setBrightness(clamp(l))));
+  ipcMain.handle('sys:setRadio', authed((k: 'WiFi' | 'Bluetooth', on: boolean) => status.setRadio(k === 'Bluetooth' ? 'Bluetooth' : 'WiFi', !!on)));
+  ipcMain.handle('sys:power', authed(async (a: PowerAction) => {
+    const s = requireSession();
+    log.warn(`power ${a} requested by user ${s.userNumber}`);
+    const [cmd, args] = process.platform === 'win32'
+      ? ['shutdown.exe', a === 'restart' ? ['/r', '/t', '5', '/c', 'GrayGuse restart'] : ['/s', '/t', '5', '/c', 'GrayGuse shutdown']]
+      : ['systemctl', [a === 'restart' ? 'reboot' : 'poweroff']];
+    if (process.env.GRAYGUSE_NO_POWER === '1') return { ok: true, detail: `TEST: ${cmd} ${args.join(' ')}` };
+    return new Promise((resolve) => {
+      const p = spawn(cmd, args, { windowsHide: true });
+      p.on('error', (e) => resolve({ ok: false, detail: e.message }));
+      p.on('exit', (code) => resolve(code === 0 ? { ok: true, detail: a === 'restart' ? 'RESTARTING IN 5 s' : 'SHUTTING DOWN IN 5 s' } : { ok: false, detail: `exit ${code}` }));
+    });
+  }));
+  ipcMain.handle('sys:info', authed(async (): Promise<SysInfo> => {
+    const disk = async (label: string, p: string) => {
+      try { const s = await fs.promises.statfs(p); return { label, path: p, free: s.bavail * s.bsize, total: s.blocks * s.bsize }; }
+      catch { return { label, path: p, free: null, total: null }; }
+    };
+    const disks = [await disk('GRAYGUSE PC', ggfs.root)];
+    if (settings.imageryDir) disks.push(await disk('Imagery pack', settings.imageryDir));
+    const c = os.cpus();
+    return { version: app.getVersion(), platform: process.platform, osRelease: os.release(), cpu: c[0]?.model ?? 'unknown', cores: c.length,
+      ramTotal: os.totalmem(), ramFree: os.freemem(), uptimeSec: Math.round(os.uptime()), disks };
+  }));
+
+  // ---- users (admin only) & shared keys
+  const requireAdmin = () => { const s = requireSession(); if (!users.isAdmin(s.userNumber)) throw new Error('ADMIN ONLY'); return s; };
+  ipcMain.handle('users:list', () => { requireAdmin(); return users.listUsers(); });
+  ipcMain.handle('users:create', async (_e, u: string, p: string, k: string, adminKey: string) => {
+    const s = requireAdmin();
+    let grant: Record<string, Buffer> = {};
+    if (users.hasShared('contacts')) {
+      const g = await users.unlockAllShared(s.userNumber, String(adminKey));
+      if (!g) return { ok: false, error: 'ADMIN ENCRYPTION KEY INCORRECT' };
+      grant = g;
+    }
+    try {
+      const nu = await users.addUser(String(u), String(p), String(k), [], grant);
+      log.info(`user ${nu.number} created by user ${s.userNumber}`);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e instanceof ProvisionError ? e.message : 'CREATE FAILED' };
+    } finally { for (const b of Object.values(grant)) b.fill(0); }
+  });
+  ipcMain.handle('shared:status', authed(() => ({ contacts: users.hasShared('contacts') })));
+  ipcMain.handle('shared:initContacts', async (_e, k: string) => {
+    const s = requireAdmin();
+    try {
+      const ok = await users.initShared(s.userNumber, String(k), 'contacts');
+      if (ok) log.info('shared contacts key created');
+      return ok ? { ok: true } : { ok: false, error: 'INCORRECT ENCRYPTION KEY' };
+    } catch (e) { return { ok: false, error: e instanceof ProvisionError ? e.message : 'FAILED' }; }
+  });
+
+  // ---- contacts (shared, encrypted)
+  ipcMain.handle('contacts:unlock', async (_e, k: string) => { const s = requireSession(); const r = await contacts.unlock(s.userNumber, String(k)); log.info(`contacts unlock user ${s.userNumber}: ${r}`); return r; });
+  ipcMain.handle('contacts:lock', () => contacts.lock());
+  ipcMain.handle('contacts:get', authed(() => contacts.read()));
+  ipcMain.handle('contacts:save', authed((d: unknown) => contacts.write(d)));
+
+  // ---- per-user preferences
+  ipcMain.handle('prefs:get', () => prefs.get(requireSession().userNumber));
+  ipcMain.handle('prefs:set', (_e, v: unknown) => prefs.set(requireSession().userNumber, v));
 
   // ---- radio (simulated)
   ipcMain.handle('radio:select', authed((sel: RadioSelection) => radio.select(sel)));
@@ -334,6 +410,7 @@ app.on('window-all-closed', () => app.quit());
 app.on('will-quit', () => {
   llm.stop();
   medical.lock();
+  contacts.lock();
   status.dispose();
   log.info('GrayGuse shut down');
   log.close();

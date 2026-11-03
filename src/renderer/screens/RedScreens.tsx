@@ -5,6 +5,7 @@ import { api } from '../api';
 import { useUi } from '../store';
 import { playTone } from '../tones';
 import { loadTimers } from '../officeTimers';
+import { applyScheme } from '../scheme';
 
 export function Boot() {
   return (
@@ -38,7 +39,11 @@ export function SignIn() {
       const adapters = await api.sys.adapters();
       s.set({ session: r.session, settings: await api.settings.get(), pcRoot: adapters.pcRoot });
       await loadTimers();
+      const pr = await api.prefs.get();
+      applyScheme(pr.schemes.find((x) => x.id === pr.active) ?? null);
       s.set({ screen: 'shell' });
+      // Beta 3: the administrator sets up the shared contacts key once.
+      if (r.session.rights.includes('*') && !(await api.shared.status()).contacts) s.set({ dialog: 'contacts-setup' });
       return;
     }
     playTone('error');

@@ -9,10 +9,12 @@ import type { PttState } from '../core/ptt';
 import { EMPTY_TIMERS, type TimerFile } from '../core/timers';
 
 export type Screen = 'boot' | 'provision' | 'signin' | 'shell' | 'corrupt';
-export type Dialog = null | 'signout' | 'zeroise';
+export type Dialog = null | 'signout' | 'zeroise' | 'contacts-setup';
 /** info = green/magenta message; warn/error = red (unchanged style). */
 export type ToastKind = 'info' | 'warn' | 'error';
 export interface Toast { id: number; text: string; kind: ToastKind }
+/** Finished countdown awaiting ACK. `banner` = the timer is pinned to the top bar. */
+export interface CountdownAlert { timerId: string; name: string; banner: boolean; at: number }
 
 export interface UiState {
   screen: Screen;
@@ -24,12 +26,15 @@ export interface UiState {
   headphonesMsg: boolean;
   active: AppId;
   mounted: AppId[];
+  /** Primary task display: the app shown in the big screen. Stays after BACK until another app is launched. */
+  ptd: AppId | null;
   dialog: Dialog;
   toasts: Toast[];
   coms: RadioSelection | null;
   settings: Settings;
   snapshot: SystemSnapshot | null;
   timers: TimerFile;
+  alerts: CountdownAlert[];
   pcRoot: string;
 
   set(p: Partial<UiState>): void;
@@ -50,25 +55,27 @@ export const useUi = create<UiState>((set, get) => ({
   headphonesMsg: false,
   active: 'landing',
   mounted: ['landing'],
+  ptd: null,
   dialog: null,
   toasts: [],
   coms: null,
   settings: DEFAULT_SETTINGS,
   snapshot: null,
   timers: EMPTY_TIMERS,
+  alerts: [],
   pcRoot: '',
 
   set: (p) => set(p),
   open: (app) => {
     const m = get().mounted;
-    set({ active: app, mounted: m.includes(app) ? m : [...m, app] });
+    set({ active: app, mounted: m.includes(app) ? m : [...m, app], ...(app === 'landing' ? {} : { ptd: app }) });
   },
   toast: (text, kind = 'info', ms = 3500) => {
     const id = toastId++;
     set({ toasts: [...get().toasts, { id, text, kind }].slice(-4) });
     setTimeout(() => set({ toasts: get().toasts.filter((t) => t.id !== id) }), ms);
   },
-  resetSession: () => set({ session: null, active: 'landing', mounted: ['landing'], dialog: null, ptt: 'idle', coms: null, timers: EMPTY_TIMERS }),
+  resetSession: () => set({ session: null, active: 'landing', mounted: ['landing'], ptd: null, dialog: null, ptt: 'idle', coms: null, timers: EMPTY_TIMERS, alerts: [] }),
 }));
 
 /** Join a GRAYGUSE PC relative path ('office/notes') onto the root with the platform separator. */

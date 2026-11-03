@@ -21,6 +21,8 @@ export interface AppDef {
   fkey?: string;
   /** Red "!" in the launcher (e.g. browser is insecure during operations). */
   warn?: boolean;
+  /** Launcher entry shown in red. */
+  red?: boolean;
   Component: ComponentType<AppProps>;
 }
 
@@ -34,7 +36,7 @@ export const APPS: AppDef[] = [
   { id: 'browser', title: 'Internet Browser', Icon: IconGlobe, warn: true, Component: makePlaceholder('browser') },
   { id: 'office', title: 'Office', Icon: IconText, fkey: 'F8', Component: Office },
   { id: 'sysfunc', title: 'SysFunc Admin', Icon: IconPerson, Component: SysFunc },
-  { id: 'medical', title: 'Medical Logs', Icon: IconPlus, Component: Medical },
+  { id: 'medical', title: 'Medical Logs', Icon: IconPlus, red: true, Component: Medical },
 ];
 
 export const LANDING: Omit<AppDef, 'Icon'> = { id: 'landing', title: 'Landing', Component: Landing };

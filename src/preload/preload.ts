@@ -23,6 +23,30 @@ const api: GrayGuseApi = {
     setComsKilled: (k) => inv('sys:setComsKilled', k),
     adapters: () => inv('sys:adapters'),
     quit: () => inv('sys:quit'),
+    setVolume: (l) => inv('sys:setVolume', l),
+    setMute: (m) => inv('sys:setMute', m),
+    setBrightness: (l) => inv('sys:setBrightness', l),
+    setRadio: (k, on) => inv('sys:setRadio', k, on),
+    power: (a) => inv('sys:power', a),
+    info: () => inv('sys:info'),
+  },
+  users: {
+    list: () => inv('users:list'),
+    create: (u, p, k, a) => inv('users:create', u, p, k, a),
+  },
+  shared: {
+    status: () => inv('shared:status'),
+    initContacts: (k) => inv('shared:initContacts', k),
+  },
+  contacts: {
+    unlock: (k) => inv('contacts:unlock', k),
+    lock: () => inv('contacts:lock'),
+    get: () => inv('contacts:get'),
+    save: (d) => inv('contacts:save', d),
+  },
+  prefs: {
+    get: () => inv('prefs:get'),
+    set: (p) => inv('prefs:set', p),
   },
   radio: {
     select: (sel) => inv('radio:select', sel),

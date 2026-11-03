@@ -1,7 +1,10 @@
 /** Night message, PTT WAIT, Quiet blackout, toasts and the F12 sign-out / zeroise dialogs. */
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { api } from '../api';
 import { useUi } from '../store';
 import { signOut } from '../fkeyDispatch';
+import { ackAlert } from '../officeTimers';
+import { startSiren } from '../tones';
 
 export function Overlays() {
   const headphones = useUi((s) => s.headphonesMsg);
@@ -9,6 +12,16 @@ export function Overlays() {
   const dialog = useUi((s) => s.dialog);
   const screen = useUi((s) => s.screen);
   const ptt = useUi((s) => s.ptt);
+  const alerts = useUi((s) => s.alerts);
+  const night = useUi((s) => s.night);
+  const quiet = useUi((s) => s.quiet);
+  const muted = useUi((s) => s.snapshot?.volume.kind === 'ok' && s.snapshot.volume.value.muted);
+
+  // Zeroise screen: fast siren from the three tones – not in Night, Quiet, or when audio is already muted.
+  useEffect(() => {
+    if (dialog !== 'zeroise' || night || quiet || muted) return;
+    return startSiren();
+  }, [dialog, night, quiet, muted]);
 
   useEffect(() => {
     if (!dialog) return;
@@ -18,6 +31,13 @@ export function Overlays() {
   }, [dialog]);
 
   const cancel = () => useUi.getState().set({ dialog: null });
+  const [setupKey, setSetupKey] = useState('');
+  const [setupErr, setSetupErr] = useState('');
+  const setupContacts = async () => {
+    const r = await api.shared.initContacts(setupKey);
+    setSetupKey('');
+    if (r.ok) { cancel(); useUi.getState().toast('SHARED CONTACTS SET UP'); } else setSetupErr(r.error ?? 'FAILED');
+  };
 
   return (
     <>
@@ -30,6 +50,39 @@ export function Overlays() {
               {t.kind === 'info' && <b>MSG</b>}{t.text}
             </div>
           ))}
+        </div>
+      )}
+      {screen === 'shell' && alerts.length > 0 && (
+        <>
+          {alerts.filter((a) => a.banner).map((a) => (
+            <div key={a.timerId} className="cd-alert banner msg-info" role="alertdialog" data-testid="cd-alert-banner">
+              <b>TIMER</b><span>{a.name.toUpperCase()} – TIME UP</span>
+              <button className="btn ack" onClick={() => ackAlert(a.timerId)} data-testid="cd-ack">ACK</button>
+            </div>
+          ))}
+          <div className="cd-corner">
+            {alerts.filter((a) => !a.banner).map((a) => (
+              <div key={a.timerId} className="cd-alert msg-info" role="alertdialog" data-testid="cd-alert-corner">
+                <b>TIMER</b><span>{a.name.toUpperCase()} – TIME UP</span>
+                <button className="btn ack" onClick={() => ackAlert(a.timerId)} data-testid="cd-ack">ACK</button>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      {screen === 'shell' && dialog === 'contacts-setup' && (
+        <div className="dialog-back" data-testid="dialog-contacts-setup">
+          <div className="dialog" role="dialog" aria-label="Set up shared contacts">
+            <h2>SET UP SHARED CONTACTS</h2>
+            <p>Beta 3 stores Cellular contacts in one encrypted document shared by all users. Enter <b>your encryption key</b> once to create it. Other users open it with their own keys.</p>
+            <input className="field" type="password" value={setupKey} autoFocus onChange={(e) => { setSetupKey(e.target.value); setSetupErr(''); }}
+              onKeyDown={(e) => { if (e.key === 'Enter') void setupContacts(); }} data-testid="contacts-setup-key" style={{ background: '#fff', color: '#000', borderColor: '#000' }} />
+            {setupErr && <p className="c-red">{setupErr}</p>}
+            <div className="actions">
+              <button className="btn sel" onClick={() => void setupContacts()} data-testid="contacts-setup-ok">SET UP</button>
+              <button className="btn" onClick={cancel} data-testid="contacts-setup-later">LATER (SYSFUNC › USERS)</button>
+            </div>
+          </div>
         </div>
       )}
       {screen === 'shell' && dialog === 'signout' && (
@@ -47,7 +100,7 @@ export function Overlays() {
       {screen === 'shell' && dialog === 'zeroise' && (
         <div className="dialog-back" data-testid="dialog-zeroise">
           <div className="dialog" role="alertdialog" aria-label="Zeroise">
-            <h2>ZEROISE – NOT ACTIVE IN BETA</h2>
+            <h2 className="flash-red" data-testid="zeroise-label">ZEROISE – NOT ACTIVE IN BETA</h2>
             <p>Confirming <b>signs out only. Nothing is deleted.</b></p>
             <p style={{ fontSize: '1.35rem' }}>When enabled: destroys all user encryption keys, then GrayGuse data and logs. Never the OS or other drives.</p>
             <p><b>F12</b> confirms. <b>ESC</b> cancels.</p>

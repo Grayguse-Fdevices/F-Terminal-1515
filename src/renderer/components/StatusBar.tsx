@@ -68,6 +68,7 @@ export function StatusBar() {
   const comsKilled = useUi((s) => s.comsKilled);
   const ptt = useUi((s) => s.ptt);
   const timers = useUi((s) => s.timers);
+  const alerts = useUi((s) => s.alerts);
   const battery = useBattery();
   const d = new Date(now);
 
@@ -127,7 +128,7 @@ export function StatusBar() {
           <span className="cap">{fmtWeekday(d)}</span>
           <span className="date" data-testid="date">{fmtDate(d)}</span>
         </div>
-        <div className="blk tmr" title={bt0 ? `${bt0.kind === 'countdown' ? 'Countdown' : 'Stopwatch'}${isRunning(bt0) ? ' – running' : ' – paused'}` : 'Pin a timer to the banner in Office › Time'} data-testid="banner-timer">
+        <div className={`blk tmr${bt0 && alerts.some((a) => a.timerId === bt0.id) ? ' flash' : ''}`} title={bt0 ? `${bt0.kind === 'countdown' ? 'Countdown' : 'Stopwatch'}${isRunning(bt0) ? ' – running' : ' – paused'}` : 'Pin a timer to the banner in Office › Time'} data-testid="banner-timer">
           <span className="cap">{bt0 ? bt0.name : 'Timer (Office)'}</span>
           <span className="mid">{tParts ? <>{tParts.h}hr<br />{p2(tParts.m)}min {p2(tParts.s)}sec</> : <>--hr<br />--min --sec</>}</span>
         </div>

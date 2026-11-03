@@ -23,7 +23,7 @@ export function Landing({ slots }: AppProps) {
           <ul className="launcher" data-testid="launcher">
             {APPS.map((a) => (
               <li key={a.id}>
-                <button onClick={() => open(a.id)} data-testid={`launch-${a.id}`} title={a.fkey ? `${a.title} (${a.fkey})` : a.title}>
+                <button className={a.red ? 'c-red' : undefined} onClick={() => open(a.id)} data-testid={`launch-${a.id}`} title={a.fkey ? `${a.title} (${a.fkey})` : a.title}>
                   <span className="nm">{a.title}</span>
                   <span className="ico"><a.Icon />{a.warn && <span className="c-red" style={{ fontSize: '2.4rem', fontWeight: 900 }}>!</span>}</span>
                 </button>

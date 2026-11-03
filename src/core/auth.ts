@@ -25,6 +25,8 @@ export interface UserRecord {
   password: KdfParams & { hash: string };
   rights: string[];
   vault: { kdf: KdfParams; iv: string; tag: string; wrappedKey: string };
+  /** Shared keys (e.g. 'contacts') wrapped with this user's data key – one slot per user, no universal key. */
+  shared?: Record<string, { iv: string; tag: string; wrapped: string }>;
   createdAt: string;
 }
 export interface UserDb { version: 1; installSalt: string; users: UserRecord[] }
@@ -95,8 +97,58 @@ export class UserStore {
     return null;
   }
 
-  /** Adds a user. When no database exists this creates it (first-run provisioning). */
-  async addUser(username: string, password: string, encryptionKey: string, rights: string[]): Promise<PublicUser> {
+  listUsers(): PublicUser[] { return (this.db?.users ?? []).map((u) => ({ number: u.number, rights: [...u.rights] })); }
+  isAdmin(userNumber: number): boolean { return !!this.db?.users.find((u) => u.number === userNumber)?.rights.includes(ALL_RIGHTS); }
+  hasShared(name: string): boolean { return !!this.db?.users.some((u) => u.shared?.[name]); }
+
+  private static wrapShared(dataKey: Buffer, name: string, key: Buffer) {
+    const iv = crypto.randomBytes(12);
+    const c = crypto.createCipheriv('aes-256-gcm', dataKey, iv);
+    c.setAAD(Buffer.from(`shared:${name}`));
+    const wrapped = Buffer.concat([c.update(key), c.final()]);
+    return { iv: b64(iv), tag: b64(c.getAuthTag()), wrapped: b64(wrapped) };
+  }
+
+  /** Unwraps every shared key this user holds (needs their encryption key). */
+  async unlockAllShared(userNumber: number, encryptionKey: string): Promise<Record<string, Buffer> | null> {
+    const u = this.db?.users.find((x) => x.number === userNumber);
+    const dk = await this.unlockVault(userNumber, encryptionKey);
+    if (!u || !dk) return null;
+    const out: Record<string, Buffer> = {};
+    try {
+      for (const [name, s] of Object.entries(u.shared ?? {})) {
+        const d = crypto.createDecipheriv('aes-256-gcm', dk, unb64(s.iv));
+        d.setAAD(Buffer.from(`shared:${name}`));
+        d.setAuthTag(unb64(s.tag));
+        out[name] = Buffer.concat([d.update(unb64(s.wrapped)), d.final()]);
+      }
+      return out;
+    } catch { return null; } finally { dk.fill(0); }
+  }
+
+  async unlockShared(userNumber: number, encryptionKey: string, name: string): Promise<Buffer | null> {
+    const all = await this.unlockAllShared(userNumber, encryptionKey);
+    if (!all) return null;
+    const k = all[name] ?? null;
+    for (const [n, v] of Object.entries(all)) if (n !== name) v.fill(0);
+    return k;
+  }
+
+  /** Creates a shared key (first time only) and gives the creating user a slot. Returns null on wrong key. */
+  async initShared(userNumber: number, encryptionKey: string, name: string): Promise<boolean> {
+    if (this.hasShared(name)) throw new ProvisionError('ALREADY SET UP');
+    const u = this.db?.users.find((x) => x.number === userNumber);
+    const dk = await this.unlockVault(userNumber, encryptionKey);
+    if (!u || !dk) return false;
+    const key = crypto.randomBytes(32);
+    u.shared = { ...(u.shared ?? {}), [name]: UserStore.wrapShared(dk, name, key) };
+    dk.fill(0); key.fill(0);
+    await saveJson(this.file, this.db);
+    return true;
+  }
+
+  /** Adds a user. When no database exists this creates it (first-run provisioning). `shared` keys are granted to the new user. */
+  async addUser(username: string, password: string, encryptionKey: string, rights: string[], shared: Record<string, Buffer> = {}): Promise<PublicUser> {
     const problem = UserStore.validateNew(username, password, encryptionKey);
     if (problem) throw new ProvisionError(problem);
     const db: UserDb = this.db ?? { version: 1, installSalt: b64(crypto.randomBytes(32)), users: [] };
@@ -112,6 +164,8 @@ export class UserStore {
     const iv = crypto.randomBytes(12);
     const c = crypto.createCipheriv('aes-256-gcm', kek, iv);
     const wrapped = Buffer.concat([c.update(dataKey), c.final()]);
+    const sharedSlots: NonNullable<UserRecord['shared']> = {};
+    for (const [name, k] of Object.entries(shared)) sharedSlots[name] = UserStore.wrapShared(dataKey, name, k);
     dataKey.fill(0);
     kek.fill(0);
 
@@ -120,6 +174,7 @@ export class UserStore {
       number, usernameDigest, rights,
       password: { ...pw, hash: b64(pwHash) },
       vault: { kdf: vk, iv: b64(iv), tag: b64(c.getAuthTag()), wrappedKey: b64(wrapped) },
+      ...(Object.keys(sharedSlots).length ? { shared: sharedSlots } : {}),
       createdAt: new Date().toISOString(),
     });
     await saveJson(this.file, db);

@@ -33,7 +33,7 @@ export interface Scheduler {
   clearTimeout(handle: unknown): void;
 }
 
-export const F12_HOLD_MS = 5000;
+export const F12_HOLD_MS = 3000;
 
 const NAV: Partial<Record<FKey, AppId>> = { F5: 'uav', F6: 'maps', F7: 'lookup', F8: 'office' };
 

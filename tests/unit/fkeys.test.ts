@@ -33,11 +33,11 @@ describe('FKeyController', () => {
     expect(c.isPttHeld).toBe(false);
   });
 
-  it('F12 short press → f12-press; held 5 s → f12-hold only', () => {
+  it('F12 short press → f12-press; held 3 s → f12-hold only', () => {
     c.handle('F12', 'down'); vi.advanceTimersByTime(1000); c.handle('F12', 'up');
     expect(out).toEqual([{ type: 'f12-press' }]);
     out.length = 0;
-    c.handle('F12', 'down'); vi.advanceTimersByTime(4999);
+    c.handle('F12', 'down'); vi.advanceTimersByTime(2999);
     expect(out).toEqual([]);
     vi.advanceTimersByTime(1); c.handle('F12', 'down', true); c.handle('F12', 'up');
     expect(out).toEqual([{ type: 'f12-hold' }]);

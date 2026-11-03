@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { activeLayer, fdown, fpress, fup, goHome, launch, openApp, provision, ready, signIn, tempEnv, TEST_USER } from './helpers';
+import { activeLayer, dismissContactsSetup, fdown, fpress, fup, goHome, launch, openApp, provision, ready, signIn, tempEnv, TEST_USER } from './helpers';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -32,6 +32,7 @@ test('startup, sign-in, status bar, navigation, state, F-keys, sign-out', async 
   await expect(page.getByTestId('root')).toHaveAttribute('data-night', 'false');
   await signIn(page);
   await expect(page.getByTestId('landing')).toBeVisible();
+  await dismissContactsSetup(page);
   await expect(page.getByTestId('signed-in-as')).toHaveText('Signed in: User 1');
   await expect(page.locator('body')).not.toContainText(TEST_USER.username);
 
@@ -63,6 +64,7 @@ test('startup, sign-in, status bar, navigation, state, F-keys, sign-out', async 
   await fpress(app, 'F9');
   await expect(page.getByTestId('toast').last()).toHaveAttribute('data-kind', 'info');
   await openApp(page, 'sysfunc');
+  await activeLayer(page).getByTestId('sys-sec-keys').click();
   await page.getByTestId('userkey-1').selectOption('open-app:image');
   await goHome(page);
   await fpress(app, 'F9');
@@ -73,7 +75,7 @@ test('startup, sign-in, status bar, navigation, state, F-keys, sign-out', async 
   await fpress(app, 'F3');
   await expect(page.getByTestId('flag-comskill')).toBeVisible();
   await expect(page.getByTestId('toast').last()).toContainText('COMS KILLED');
-  await expect(page.getByTestId('toast').last()).toContainText('WI-FI');
+  await expect(page.getByTestId('toast').last()).toContainText('WLAN');
   await fpress(app, 'F3');
   await expect(page.getByTestId('flag-comskill')).toBeHidden();
 
@@ -99,16 +101,17 @@ test('startup, sign-in, status bar, navigation, state, F-keys, sign-out', async 
   await fpress(app, 'F12');
   await expect(page.getByTestId('signin')).toBeVisible();
   await signIn(page);
+  await dismissContactsSetup(page);
   await openApp(page, 'office');
   await expect(page.getByTestId('office-home')).toBeVisible();
   await app.close();
 });
 
-test('F12 held 5 s → zeroise screen (beta: sign-out only)', async () => {
+test('F12 held 3 s → zeroise screen (beta: sign-out only)', async () => {
   const e = tempEnv();
   const { app, page } = await ready(e);
   await fdown(app, 'F12');
-  await page.waitForTimeout(5300);
+  await page.waitForTimeout(3300);
   await expect(page.getByTestId('dialog-zeroise')).toBeVisible();
   await fup(app, 'F12');
   await fpress(app, 'F12');

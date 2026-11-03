@@ -15,7 +15,7 @@ export interface AdapterInfo {
   label: string;
 }
 
-/** Volume, Wi-Fi, Bluetooth, brightness. */
+/** Volume, WLAN, Bluetooth, brightness. */
 export interface SystemStatusProvider {
   readonly info: AdapterInfo;
   snapshot(): Promise<SystemSnapshot>;
@@ -25,7 +25,7 @@ export interface SystemStatusProvider {
   setBrightness(level: number): Promise<Reading<{ level: number }>>;
   /** F3: switch a wireless radio on/off. `ok:false` + detail when not permitted/supported. */
   setRadio(kind: 'WiFi' | 'Bluetooth', on: boolean): Promise<RadioSwitchResult>;
-  /** Fallback when the radio may not be switched: disconnect / reconnect the Wi-Fi profile. */
+  /** Fallback when the radio may not be switched: disconnect / reconnect the WLAN profile. */
   wifiDisconnect(): Promise<{ ok: boolean; profile: string | null; detail: string }>;
   wifiConnect(profile: string): Promise<{ ok: boolean; detail: string }>;
   dispose(): void;

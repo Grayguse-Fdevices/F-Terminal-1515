@@ -4,7 +4,12 @@ import { PttMachine, type PttState } from '../core/ptt';
 import type { UserKeyAction } from '../core/userKeys';
 import { api } from './api';
 import { useUi } from './store';
-import { playTone, setTonesMuted } from './tones';
+import { applyScheme } from './scheme';
+import { holdTone, playTone, setTonesMuted } from './tones';
+
+/** Error tone held while a button with an error is held down (released on key/button up). */
+let heldError: (() => void) | null = null;
+const releaseHeldError = () => { heldError?.(); heldError = null; };
 
 const HEADPHONES_MS = 2000;
 let headphonesTimer: ReturnType<typeof setTimeout> | null = null;
@@ -52,10 +57,15 @@ export function txBlockedReason(): string | null {
 
 export function pttDown() {
   const why = txBlockedReason();
-  if (why) { playTone('error'); useUi.getState().toast(`PTT: ${why}`, 'warn'); return; }
+  if (why) {
+    releaseHeldError();
+    heldError = holdTone('error');
+    useUi.getState().toast(`PTT: ${why}`, 'warn');
+    return;
+  }
   ptt.press();
 }
-export function pttUp() { ptt.release(); }
+export function pttUp() { releaseHeldError(); ptt.release(); }
 
 function runUserKey(slot: 1 | 2 | 3, a: UserKeyAction) {
   const ui = useUi.getState();
@@ -109,6 +119,7 @@ export async function signOut(fromZeroise = false) {
   await api.auth.signOut();
   api.log('warn', fromZeroise ? 'zeroise confirmed (beta: sign-out only, no data deleted)' : 'signed out');
   useUi.getState().resetSession();
+  applyScheme(null);
   useUi.getState().set({ screen: 'signin' });
 }
 
@@ -122,7 +133,7 @@ export function installFKeys(): () => void {
     if (ui.quiet && e.phase === 'down' && !QUIET_ALLOWED.has(e.key)) return;
     controller.handle(e.key, e.phase, e.repeat);
   });
-  const off2 = api.onFocusLost(() => { controller.releaseAll(); });
+  const off2 = api.onFocusLost(() => { controller.releaseAll(); releaseHeldError(); });
   const swallow = (e: KeyboardEvent) => { if (/^F([1-9]|1[0-2])$/.test(e.key)) { e.preventDefault(); e.stopPropagation(); } };
   window.addEventListener('keydown', swallow, true);
   window.addEventListener('keyup', swallow, true);

@@ -7,6 +7,15 @@ import type { MedLog, MedLogSummary } from './medical';
 import type { LlmChunk, LlmMessage, LlmStatus } from './llm';
 import type { RadioSelection } from './radio/common';
 import type { RxSegment } from '../hal/interfaces';
+import type { PublicUser } from './auth';
+import type { ContactsDoc } from './contacts';
+import type { Scheme } from './colour';
+
+export interface SysInfo {
+  version: string; platform: string; osRelease: string; cpu: string; cores: number; ramTotal: number; ramFree: number; uptimeSec: number;
+  disks: Array<{ label: string; path: string; free: number | null; total: number | null }>;
+}
+export type PowerAction = 'shutdown' | 'restart';
 
 export interface SessionInfo { userNumber: number; startedAt: number; rights: string[] }
 
@@ -43,6 +52,30 @@ export interface GrayGuseApi {
     setComsKilled(killed: boolean): Promise<ComsKillResult>;
     adapters(): Promise<AdapterSummary>;
     quit(): Promise<void>;
+    setVolume(level: number): Promise<Reading<{ level: number; muted: boolean }>>;
+    setMute(muted: boolean): Promise<boolean>;
+    setBrightness(level: number): Promise<Reading<{ level: number }>>;
+    setRadio(kind: 'WiFi' | 'Bluetooth', on: boolean): Promise<{ ok: boolean; detail: string }>;
+    power(action: PowerAction): Promise<{ ok: boolean; detail: string }>;
+    info(): Promise<SysInfo>;
+  };
+  users: {
+    list(): Promise<PublicUser[]>;
+    create(username: string, password: string, encryptionKey: string, adminEncryptionKey: string): Promise<ProvisionResponse>;
+  };
+  shared: {
+    status(): Promise<{ contacts: boolean }>;
+    initContacts(encryptionKey: string): Promise<{ ok: boolean; error?: string }>;
+  };
+  contacts: {
+    unlock(encryptionKey: string): Promise<'ok' | 'wrong-key' | 'not-set-up'>;
+    lock(): Promise<void>;
+    get(): Promise<ContactsDoc>;
+    save(doc: ContactsDoc): Promise<ContactsDoc>;
+  };
+  prefs: {
+    get(): Promise<{ schemes: Scheme[]; active: string | null }>;
+    set(p: { schemes: Scheme[]; active: string | null }): Promise<{ schemes: Scheme[]; active: string | null }>;
   };
   radio: {
     select(sel: RadioSelection): Promise<void>;
