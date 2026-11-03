@@ -1,5 +1,7 @@
 # GrayGuse® F-TERMINAL 1515 — Windows beta
 
+Repository F-Terminal-1515: the GrayGuse beta builds for the F-Terminal 1515.
+
 Windows 10/11 is the **testbench** for the GrayGuse beta; the final product is a Linux field terminal.
 UAV, radio and satellite links are **simulated** in the beta and labelled as such.
 
