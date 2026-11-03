@@ -21,6 +21,11 @@ export interface SysInfo {
   disks: Array<{ label: string; path: string; free: number | null; total: number | null }>;
 }
 export type PowerAction = 'shutdown' | 'restart';
+export interface ImageryInfo {
+  dir: string; configured: boolean; present: boolean; updatedAt: string | null; attribution: string;
+  areas: Array<{ name: string; detail: string; tiles: number; bbox: [number, number, number, number] }>;
+}
+export interface ImageryProgress { phase: string; total: number; processed: number; downloaded: number; skipped: number; missing: number; failed: number; bytes: number; rate: number; parallel: number; delayMs: number; mode: string; etaSec: number | null; z: number | null; message: string }
 
 export interface SessionInfo { userNumber: number; startedAt: number; rights: string[] }
 
@@ -77,6 +82,16 @@ export interface GrayGuseApi {
     lock(): Promise<void>;
     get(): Promise<ContactsDoc>;
     save(doc: ContactsDoc): Promise<ContactsDoc>;
+  };
+  maps: {
+    imagery(): Promise<ImageryInfo>;
+    chooseImageryDir(): Promise<ImageryInfo>;
+    setImageryDir(dir: string): Promise<ImageryInfo>;
+    imageryDownload(o: { areas: Array<'REGION' | 'BASE'>; test: boolean; update: boolean }): Promise<void>;
+    imageryStop(): Promise<void>;
+    onImageryProgress(cb: (p: ImageryProgress) => void): () => void;
+    gps(): Promise<Reading<{ lat: number; lon: number; altM: number | null; accuracyM: number | null; at: number }>>;
+    sensor(): Promise<Reading<{ pressureHpa: number | null; temperatureC: number | null; humidityPct: number | null; windKmh: number | null; windDirDeg: number | null; at: number }>>;
   };
   net: {
     supported(): Promise<{ supported: boolean; label: string }>;

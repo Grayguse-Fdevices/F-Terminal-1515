@@ -93,3 +93,10 @@ export interface LedControl {
   readonly info: AdapterInfo;
   setAllOff(off: boolean): Promise<{ supported: boolean; detail: string }>;
 }
+
+/** On-board weather sensors (barometer, temperature, humidity, anemometer). RETROFIT POINT for future hardware. */
+export interface SensorWeather { pressureHpa: number | null; temperatureC: number | null; humidityPct: number | null; windKmh: number | null; windDirDeg: number | null; at: number }
+export interface WeatherSensorProvider {
+  readonly info: AdapterInfo;
+  current(): Promise<Reading<SensorWeather>>;
+}

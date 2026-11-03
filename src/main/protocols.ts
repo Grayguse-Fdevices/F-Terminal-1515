@@ -23,12 +23,30 @@ export function registerSchemes() {
   protocol.registerSchemesAsPrivileged([
     { scheme: 'ggapp', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
     { scheme: 'ggfile', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
+    { scheme: 'ggtile', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
   ]);
 }
 
 export const fileUrl = (abs: string) => `ggfile://f/${encodeURIComponent(abs)}`;
 
-export function installProtocols(appDir: string, ggfs: GgFs) {
+// 1×1 transparent PNG returned where the imagery pack has no tile (street map shows through).
+const EMPTY_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+
+export function installProtocols(appDir: string, ggfs: GgFs, imageryDir: () => string = () => '') {
+  // ggtile://nsw/{z}/{x}/{y} → <imagery pack>/tiles/z/x/y.jpg|png
+  protocol.handle('ggtile', async (req) => {
+    const m = /^\/(\d{1,2})\/(\d{1,7})\/(\d{1,7})$/.exec(new URL(req.url).pathname);
+    const dir = imageryDir();
+    if (m && dir) {
+      for (const ext of ['jpg', 'png']) {
+        try {
+          const data = await fs.promises.readFile(path.join(dir, 'tiles', m[1], m[2], `${m[3]}.${ext}`));
+          return new Response(data, { headers: { 'content-type': ext === 'jpg' ? 'image/jpeg' : 'image/png', 'cache-control': 'max-age=3600' } });
+        } catch { /* try next */ }
+      }
+    }
+    return new Response(EMPTY_PNG, { headers: { 'content-type': 'image/png' } });
+  });
   const root = path.resolve(appDir);
   protocol.handle('ggapp', async (req) => {
     const u = new URL(req.url);

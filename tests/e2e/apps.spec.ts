@@ -243,7 +243,6 @@ test('Maps: explore, POIs with elevation, routes with ETA/headings, weather offl
   const map = page.getByTestId('map');
   await expect(map.locator('canvas.maplibregl-canvas')).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId('map-readout')).toContainText('56H');
-  await page.getByTestId('mode-poi').click();
   const box = (await map.boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await page.getByTestId('poi-name').fill('RV ALPHA');

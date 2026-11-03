@@ -3,7 +3,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, ipcMain, webContents, type WebContents } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, net, powerSaveBlocker, webContents, type WebContents } from 'electron';
 import { ALL_RIGHTS, SignInGuard, UserStore, ProvisionError } from '../core/auth';
 import { isFKey } from '../core/fkeys';
 import { loadJson, saveJson } from '../core/storage';
@@ -13,7 +13,9 @@ import type { AuthState, ComsKillResult, FKeyEvent, SessionInfo, SignInResponse 
 import type { RadioSelection } from '../core/radio/common';
 import type { LlmMessage } from '../core/llm';
 import type { SystemStatusProvider } from '../hal/interfaces';
-import { MockSatReceiver, MockUavLink, SimulatedRadio, UnsupportedLeds } from '../hal/mock/mockDevices';
+import { MockSatReceiver, MockUavLink, NoGps, NoWeatherSensor, SimulatedRadio, UnsupportedLeds } from '../hal/mock/mockDevices';
+import { runDownload, type AreasDoc } from './imagery/downloader';
+import type { ImageryInfo } from '../core/ipcContract';
 import { UnavailableStatusProvider } from '../hal/unavailableStatus';
 import { WindowsStatusProvider } from '../hal/windows/windowsStatus';
 import { PlaceholderNetworkControl, WindowsNetworkControl, type NetworkControl } from '../hal/network';
@@ -63,6 +65,9 @@ const uav = new MockUavLink();
 const radio = new SimulatedRadio();
 const sat = new MockSatReceiver();
 const leds = new UnsupportedLeds();
+const gps = new NoGps();
+const weatherSensor = new NoWeatherSensor();
+let imageryCtl: AbortController | null = null;
 const comsKill = new ComsKill();
 const ggfs = new GgFs();
 const medical = new MedicalVault(users, ggfs);
@@ -155,7 +160,7 @@ async function setComsKilled(killed: boolean): Promise<ComsKillResult> {
   if (killed && !killState) {
     comsKill.set(true);
     const st: KillState = { isolated: false, wifiRadio: false, wifiProfile: null, bt: false, kde: kde.running, signal: signal.state().running };
-    kde.stop(); signal.stop();
+    kde.stop(); signal.stop(); imageryCtl?.abort();
     await radio.disconnect(); await uav.disconnect(); await sat.disconnect();
     details.push('GRAYGUSE LINKS CUT');
     const snap = await status.snapshot();
@@ -349,6 +354,62 @@ function registerIpc() {
   ipcMain.handle('contacts:get', authed(() => contacts.read()));
   ipcMain.handle('contacts:save', authed((d: unknown) => contacts.write(d)));
 
+  // ---- maps: imagery pack, GPS, weather sensor
+  const areasDoc = (): AreasDoc => {
+    for (const f of [resourcePath('nsw-areas.json'), path.join(app.getAppPath(), 'tools', 'nsw-imagery', 'nsw-areas.json')]) {
+      try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { /* next */ }
+    }
+    throw new Error('Imagery area file missing');
+  };
+  const bboxOf = (geo: unknown): [number, number, number, number] => {
+    let b: [number, number, number, number] = [180, 90, -180, -90];
+    const walk = (c: unknown): void => { if (Array.isArray(c) && typeof c[0] === 'number') { b = [Math.min(b[0], c[0]), Math.min(b[1], c[1] as number), Math.max(b[2], c[0]), Math.max(b[3], c[1] as number)]; } else if (Array.isArray(c)) c.forEach(walk); };
+    walk((geo as { coordinates?: unknown })?.coordinates);
+    return b;
+  };
+  const imageryInfo = async (): Promise<ImageryInfo> => {
+    const d = areasDoc();
+    const cov = d.coverage as { base?: unknown; region?: unknown };
+    const dir = settings.imageryDir;
+    let meta: { updatedAt?: string } | null = null;
+    try { meta = dir ? JSON.parse(await fs.promises.readFile(path.join(dir, 'meta.json'), 'utf8')) : null; } catch { meta = null; }
+    let present = false;
+    try { present = !!dir && (await fs.promises.readdir(path.join(dir, 'tiles'))).length > 0; } catch { present = false; }
+    return { dir, configured: !!dir, present, updatedAt: meta?.updatedAt ?? null, attribution: d.attribution,
+      areas: d.areas.map((a) => ({ name: a.name, detail: a.detail, tiles: a.tiles, bbox: bboxOf(a.name === 'REGION' ? cov.region : cov.base) })) };
+  };
+  const setImageryDir = async (dir: string) => {
+    settings = sanitiseSettings({ ...settings, imageryDir: dir });
+    await saveJson(paths.settings, settings);
+    log.info(`imagery pack folder: ${dir}`);
+    return imageryInfo();
+  };
+  ipcMain.handle('maps:imagery', authed(() => imageryInfo()));
+  ipcMain.handle('maps:chooseImageryDir', authed(async () => {
+    const r = await dialog.showOpenDialog(win!, { title: 'NSW imagery pack folder (contains tiles and meta.json)', properties: ['openDirectory', 'createDirectory'] });
+    return r.canceled ? imageryInfo() : setImageryDir(r.filePaths[0]);
+  }));
+  ipcMain.handle('maps:setImageryDir', authed((d: string) => setImageryDir(String(d).trim())));
+  ipcMain.handle('maps:imageryDownload', authed(async (o: { areas: Array<'REGION' | 'BASE'>; test: boolean; update: boolean }) => {
+    if (imageryCtl) return;
+    if (!settings.imageryDir) throw new Error('CHOOSE A FOLDER FIRST');
+    if (comsKill.killed) throw new Error('COMS KILLED (F3)');
+    imageryCtl = new AbortController();
+    const blocker = powerSaveBlocker.start('prevent-app-suspension');
+    try {
+      await runDownload({
+        outDir: settings.imageryDir, doc: areasDoc(), areas: (o.areas ?? []).filter((a) => a === 'REGION' || a === 'BASE'), test: !!o.test,
+        updateOlderThanDays: o.update ? 180 : undefined, signal: imageryCtl.signal,
+        fetchFn: (url, init) => { if (comsKill.killed) throw new Error('COMS KILLED'); return net.fetch(url, init); },
+        serviceUrl: process.env.GG_IMAGERY_SERVICE || undefined,
+        onProgress: (p) => win?.webContents.send('gg:imagery-progress', p), log: (m) => log.info(`imagery: ${m}`),
+      });
+    } finally { powerSaveBlocker.stop(blocker); imageryCtl = null; }
+  }));
+  ipcMain.handle('maps:imageryStop', () => imageryCtl?.abort());
+  ipcMain.handle('maps:gps', authed(() => gps.current()));
+  ipcMain.handle('maps:sensor', authed(() => weatherSensor.current()));
+
   // ---- network control (WLAN / Ethernet / Bluetooth / isolation)
   ipcMain.handle('net:supported', authed(() => ({ supported: network.supported, label: network.label })));
   ipcMain.handle('net:wlanStatus', authed(() => network.wlanStatus()));
@@ -494,7 +555,7 @@ app.whenReady().then(async () => {
     await installMapPackTools();
   } catch (e) { log.error(String(e)); }
 
-  installProtocols(path.join(__dirname, '../renderer'), ggfs);
+  installProtocols(path.join(__dirname, '../renderer'), ggfs, () => settings.imageryDir);
   comsKill.install();
   app.on('web-contents-created', (_e, wc) => {
     hookFKeys(wc);

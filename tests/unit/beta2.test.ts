@@ -13,7 +13,7 @@ import { hfSelection, noteName, uhfSelection, vhfSelection } from '../../src/ren
 import { parseNote, safeFileName, serialiseNote } from '../../src/core/notes';
 import { SEC_MEDICAL, SEC_OFFICIAL } from '../../src/core/security';
 import { displayMs, isFinished, lap, newTimer, pause, sanitiseTimerFile, start } from '../../src/core/timers';
-import { bearingTrue, computeLegs, haversineM, terrariumElevation, tilePixel, toMagnetic, toMils, type Route } from '../../src/core/nav';
+import { bearingTrue, computeLegs, haversineM, profileGainLoss, routeTotals, samplePoints, terrariumElevation, tilePixel, toMagnetic, toMils, type Route } from '../../src/core/nav';
 import { findEmbeddedJpeg } from '../../src/core/raw';
 import { clampMonth, monthGrid, sanitiseCal } from '../../src/core/calendar';
 import { logToHtml, newLog, sanitiseLog } from '../../src/core/medical';
@@ -166,6 +166,27 @@ describe('navigation', () => {
     expect(legs[1].headingTrue).toBeCloseTo(90, 3);
     // 5 km at 5 km/h = 60 min, + 100 m climb x 10 min/100 m = 70 min
     expect(legs[1].eta / 60000).toBeCloseTo(70, 0);
+  });
+  it('stops, per-leg speeds, gain/descent and totals', () => {
+    const r: Route = { id: 'r', name: 'R', mot: 'walk', speedKmh: 5, startTime: 0, createdAt: 0, updatedAt: 0, marking: SEC_OFFICIAL,
+      vertices: [
+        { lat: 0, lon: 0, name: 'A', altAmslM: null, groundElevM: 100 },
+        { lat: 0, lon: 0.0449661, name: 'B', altAmslM: null, groundElevM: 100, stopMin: 30, legGainM: 50, legLossM: 50 },
+        { lat: 0, lon: 0.0899322, name: 'C', altAmslM: null, groundElevM: 40, legSpeedKmh: 10 },
+      ] };
+    const legs = computeLegs(r, () => 0);
+    // A→B: 60 min + 50 m climb (5 min) = 65; stop 30; B→C at 10 km/h = 30 min, descent only
+    expect(legs[1].eta / 60000).toBeCloseTo(65, 0);
+    expect(legs[1].depart / 60000).toBeCloseTo(95, 0);
+    expect(legs[2].speedKmh).toBe(10);
+    expect(legs[2].eta / 60000).toBeCloseTo(125, 0);
+    const t = routeTotals(r, legs);
+    expect(t.durationMs / 60000).toBeCloseTo(125, 0);
+    expect(t.gainM).toBe(50);
+    expect(t.lossM).toBe(50 + 60);
+    expect(t.stopsMs).toBe(30 * 60000);
+    expect(profileGainLoss([100, 110, 105, 130, null, 120])).toEqual({ gain: 35, loss: 15 });
+    expect(samplePoints({ lat: 0, lon: 0 }, { lat: 0, lon: 0.0089932 }, 100).length).toBe(11);
   });
 });
 

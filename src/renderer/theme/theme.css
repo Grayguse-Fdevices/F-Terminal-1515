@@ -381,3 +381,19 @@ input, textarea, select { font: inherit; user-select: text; }
 .contact-edit { display: grid; gap: 0.6rem; }
 .qr { width: 26rem; background: #fff; padding: 0.8rem; } .qr svg { width: 100%; height: auto; display: block; }
 .tabs { margin: 0.8rem 0; }
+/* Maps (Beta 3) */
+.map-wrap { position: relative; flex: 1; min-height: 0; display: flex; }
+.map-wrap.with-panel { flex: 0 0 50%; }
+.map-wrap .map-holder { flex: 1; }
+.grid-canvas { position: absolute; inset: 0.15rem; width: calc(100% - 0.3rem); height: calc(100% - 0.3rem); pointer-events: none; z-index: 2; }
+.compass { position: absolute; right: 1rem; bottom: 2.6rem; width: 11rem; height: 11rem; padding: 0; border: 0; background: transparent; z-index: 3; cursor: pointer; }
+.compass svg { width: 100%; height: 100%; }
+.map-ctx { position: absolute; z-index: 5; background: #000; border: 0.3rem solid #ff00ff; padding: 0.8rem; display: grid; gap: 0.5rem; width: 30rem; }
+.map-ctx label { display: grid; gap: 0.2rem; font-size: 1.3rem; }
+.route-totals { display: flex; gap: 2rem; flex-wrap: wrap; margin: 0.4rem 0; font-size: 1.4rem; border: 0.15rem solid #ff00ff; padding: 0.4rem 0.8rem; }
+.route-totals b { color: #ff3cff; }
+.wx-sensor { margin: 0.6rem 0; font-size: 1.4rem; color: #bbb; }
+.img-prog { display: grid; gap: 0.4rem; margin: 0.8rem 0; }
+.img-prog .bar { height: 1.6rem; border: 0.15rem solid #777; position: relative; } .img-prog .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: #00c000; }
+.maplibregl-ctrl-top-right { top: 2.6rem; }
+.maplibregl-ctrl-bottom-left { left: 3.4rem; }

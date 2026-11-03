@@ -44,6 +44,16 @@ const api: GrayGuseApi = {
     get: () => inv('contacts:get'),
     save: (d) => inv('contacts:save', d),
   },
+  maps: {
+    imagery: () => inv('maps:imagery'),
+    chooseImageryDir: () => inv('maps:chooseImageryDir'),
+    setImageryDir: (d) => inv('maps:setImageryDir', d),
+    imageryDownload: (o) => inv('maps:imageryDownload', o),
+    imageryStop: () => inv('maps:imageryStop'),
+    onImageryProgress: (cb) => on('gg:imagery-progress', cb),
+    gps: () => inv('maps:gps'),
+    sensor: () => inv('maps:sensor'),
+  },
   net: {
     supported: () => inv('net:supported'),
     wlanStatus: () => inv('net:wlanStatus'),

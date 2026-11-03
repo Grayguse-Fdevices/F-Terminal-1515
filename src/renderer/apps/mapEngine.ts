@@ -103,9 +103,10 @@ export async function buildStyle(data: MapData): Promise<{ style: StyleSpecifica
 /** Overlay sources/layers for routes and POIs (re-added after every style change). */
 export function addOverlays(map: maplibregl.Map) {
   const empty: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
+  // route line is one feature per leg (property `leg` = index of the waypoint it arrives at) so legs can be right-clicked
   for (const id of ['gg-route', 'gg-route-pts', 'gg-pois']) if (!map.getSource(id)) map.addSource(id, { type: 'geojson', data: empty });
   const add = (l: LayerSpecification) => { if (!map.getLayer(l.id)) map.addLayer(l); };
-  add({ id: 'gg-route-line', type: 'line', source: 'gg-route', paint: { 'line-color': '#ff00ff', 'line-width': 3 } });
+  add({ id: 'gg-route-line', type: 'line', source: 'gg-route', paint: { 'line-color': '#ff00ff', 'line-width': ['case', ['boolean', ['get', 'custom'], false], 5, 3] } });
   add({ id: 'gg-route-pt', type: 'circle', source: 'gg-route-pts', paint: { 'circle-radius': 6, 'circle-color': '#ff00ff', 'circle-stroke-color': '#000', 'circle-stroke-width': 2 } });
   add({ id: 'gg-route-lbl', type: 'symbol', source: 'gg-route-pts', layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Medium'], 'text-size': 13, 'text-offset': [0, -1.3] }, paint: { 'text-color': '#ff00ff', 'text-halo-color': '#000', 'text-halo-width': 1.5 } });
   add({ id: 'gg-poi', type: 'circle', source: 'gg-pois', paint: { 'circle-radius': 7, 'circle-color': '#00c000', 'circle-stroke-color': '#000', 'circle-stroke-width': 2 } });
@@ -160,4 +161,33 @@ export async function groundElevations(points: Array<{ lat: number; lon: number 
     } catch { /* offline / coms killed */ }
   }
   return { values, source };
+}
+
+// ---------------------------------------------------------------- imagery (NSW pack)
+export interface ImageryLayerInfo { present: boolean; attribution: string; base: [number, number, number, number] | null; region: [number, number, number, number] | null }
+const LABEL_RE = /roads|boundar|places|place-labels|states|pois|label|transit/;
+
+/**
+ * Imagery replaces the street map where tiles exist (NSW band); the street map shows elsewhere (QLD) and below zoom 11.
+ * hybrid = roads, boundaries and labels drawn on top of the imagery.
+ */
+export function applyImagery(map: maplibregl.Map, on: boolean, hybrid: boolean, info: ImageryLayerInfo | null) {
+  // Needs the style (not all tiles) – the overlay source exists once the style has loaded.
+  if (!map.getSource('gg-route')) return;
+  const ids = ['gg-img-base', 'gg-img-region'];
+  if (!on || !info?.present) { for (const id of ids) if (map.getLayer(id)) map.removeLayer(id); return; }
+  const src = (id: string, minzoom: number, maxzoom: number, bounds: [number, number, number, number] | null) => {
+    if (!map.getSource(id)) map.addSource(id, { type: 'raster', tiles: ['ggtile://nsw/{z}/{x}/{y}'], tileSize: 256, minzoom, maxzoom, ...(bounds ? { bounds } : {}), attribution: info.attribution });
+  };
+  src('gg-img-base', 0, 15, info.base);
+  src('gg-img-region', 16, 19, info.region);
+  const layers = map.getStyle().layers ?? [];
+  const firstLabel = hybrid ? layers.find((l) => LABEL_RE.test(l.id) && !l.id.startsWith('gg-'))?.id : undefined;
+  const before = firstLabel ?? (map.getLayer('gg-route-line') ? 'gg-route-line' : undefined);
+  const add = (id: string, minzoom: number) => {
+    if (!map.getLayer(id)) map.addLayer({ id, type: 'raster', source: id, minzoom, paint: { 'raster-fade-duration': 0 } }, before);
+    else map.moveLayer(id, before);
+  };
+  add('gg-img-base', 11);
+  add('gg-img-region', 16);
 }

@@ -2,7 +2,7 @@
  * MOCK BACKENDS – clearly labelled simulations for the Windows beta.
  * They never report a 'connected' hardware link and never transmit anything.
  */
-import type { AdapterInfo, LedControl, LinkState, RadioLink, RxSegment, SatReceiver, UavLink, UavTelemetry } from '../interfaces';
+import type { AdapterInfo, GpsFix, GpsProvider, LedControl, LinkState, RadioLink, RxSegment, SatReceiver, SensorWeather, UavLink, UavTelemetry, WeatherSensorProvider } from '../interfaces';
 import type { RadioSelection } from '../../core/radio/common';
 import type { Reading } from '../../core/status';
 
@@ -45,4 +45,15 @@ export class MockSatReceiver implements SatReceiver {
 export class UnsupportedLeds implements LedControl {
   readonly info: AdapterInfo = { kind: 'none', label: 'LED CONTROL NOT SUPPORTED ON WINDOWS TESTBENCH' };
   async setAllOff(_off: boolean) { return { supported: false, detail: 'Hardware LED control is not available on the Windows testbench' }; }
+}
+
+/** No GPS receiver in the beta. RETROFIT POINT: replace with an NMEA/gpsd adapter (Linux) or a USB GNSS adapter. */
+export class NoGps implements GpsProvider {
+  readonly info: AdapterInfo = { kind: 'none', label: 'NO GPS RECEIVER (BETA)' };
+  async current(): Promise<Reading<GpsFix>> { return { kind: 'no-integration', reason: 'No GPS receiver connected' }; }
+}
+/** No weather sensors in the beta. RETROFIT POINT: barometer / temperature / wind sensor adapter. */
+export class NoWeatherSensor implements WeatherSensorProvider {
+  readonly info: AdapterInfo = { kind: 'none', label: 'NO WEATHER SENSOR (BETA)' };
+  async current(): Promise<Reading<SensorWeather>> { return { kind: 'no-integration', reason: 'No weather sensor connected' }; }
 }
