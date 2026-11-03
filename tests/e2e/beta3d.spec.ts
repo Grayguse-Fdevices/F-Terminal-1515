@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { activeLayer, openApp, ready, tempEnv } from './helpers';
 import { png } from './fixtures';
@@ -119,4 +120,87 @@ test('Image import shows NO REMOVABLE MEDIA FOUND without media', async () => {
   await page.getByTestId('box-import').click();
   await expect(page.getByTestId('no-media')).toContainText('NO REMOVABLE MEDIA FOUND');
   await app.close();
+});
+
+test('Internet Browser: tabs, insecure warning, blocked camera/pop-ups/file:, downloads, F3 kill, close wipes', async () => {
+  const e = tempEnv();
+  const srv = http.createServer((req, res) => {
+    const html = (t: string, body = '') => { res.writeHead(200, { 'content-type': 'text/html' }); res.end(`<!doctype html><title>${t}</title><body>${body}</body>`); };
+    if (req.url === '/') return html('GG Test Page', '<a id="l" href="/two" target="_blank">two</a><script>document.cookie="gg=1"</script>');
+    if (req.url === '/two') return html('Second Page');
+    if (req.url === '/cam') return html('CAM', '<script>navigator.mediaDevices.getUserMedia({video:true}).then(()=>document.title="CAM:GRANTED",e=>document.title="CAM:"+e.name)</script>');
+    if (req.url === '/geo') return html('GEO', '<script>navigator.geolocation.getCurrentPosition(()=>document.title="GEO:GRANTED",e=>document.title="GEO:DENIED"+e.code)</script>');
+    if (req.url === '/popup') return html('POPUP', '<script>window.open("/two","x","width=300")</script>');
+    if (req.url === '/file.bin') { res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-disposition': 'attachment; filename="report.bin"' }); res.end(Buffer.alloc(5000, 7)); return; }
+    res.writeHead(404); res.end();
+  });
+  await new Promise<void>((r) => srv.listen(0, '127.0.0.1', () => r()));
+  const base = `http://127.0.0.1:${(srv.address() as { port: number }).port}`;
+  const { app, page } = await ready(e);
+  await openApp(page, 'browser');
+  await expect(page.getByTestId('br-start')).toBeVisible();
+  const go = async (u: string) => { await page.getByTestId('br-addr').fill(u); await page.getByTestId('br-addr').press('Enter'); };
+  const guestEval = (js: string) => app.evaluate(async ({ webContents }, code) => {
+    const g = webContents.getAllWebContents().find((w) => w.getType() === 'webview' && !w.isDestroyed() && w.getURL().includes('127.0.0.1'));
+    return g ? g.executeJavaScript(code, true) : null;
+  }, js);
+
+  // file: and other schemes are refused
+  await go('file:///etc/passwd');
+  await expect(page.getByTestId('toast').last()).toContainText('ADDRESS NOT ALLOWED');
+
+  await go(`${base}/`);
+  await expect(page.getByTestId('br-tab').first()).toContainText('GG Test Page', { timeout: 20_000 });
+  await expect(page.getByTestId('br-insecure')).toContainText('NOT SECURE');
+  await expect(page.getByTestId('br-lock')).toHaveText('NOT SECURE');
+  await shot(page, 'browser-insecure');
+
+  // target=_blank link → new tab
+  await guestEval('document.getElementById("l").click()');
+  await expect(page.getByTestId('br-tab')).toHaveCount(2);
+  await expect(page.getByTestId('br-tab').nth(1)).toContainText('Second Page', { timeout: 20_000 });
+
+  // camera + location denied
+  await go(`${base}/cam`);
+  await expect(page.getByTestId('br-tab').nth(1)).toContainText(/CAM:(NotAllowedError|NotFoundError|NotReadableError)/, { timeout: 20_000 });
+  await expect(page.getByTestId('br-tab').nth(1)).not.toContainText('GRANTED');
+  await go(`${base}/geo`);
+  await expect(page.getByTestId('br-tab').nth(1)).toContainText('GEO:DENIED', { timeout: 20_000 });
+
+  // scripted pop-up blocked
+  await go(`${base}/popup`);
+  await expect(page.getByTestId('toast').filter({ hasText: 'POP-UP BLOCKED' }).first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId('br-tab')).toHaveCount(2);
+
+  // download → GRAYGUSE PC/downloads
+  await go(`${base}/file.bin`);
+  await expect.poll(() => fs.existsSync(path.join(e.pcDir, 'downloads', 'report.bin')) && fs.statSync(path.join(e.pcDir, 'downloads', 'report.bin')).size, { timeout: 20_000 }).toBe(5000);
+  await expect(page.getByTestId('br-downloads')).toContainText('report.bin');
+
+  // F3 kill from the browser: overlay, loads blocked (even localhost), restore
+  await page.getByTestId('br-kill').click();
+  await expect(page.getByTestId('br-killed')).toBeVisible();
+  const blocked = await app.evaluate(async ({ webContents }) => {
+    const g = webContents.getAllWebContents().find((w) => w.getType() === 'webview' && !w.isDestroyed());
+    try { await g!.loadURL('http://127.0.0.1:9/'); return 'loaded'; } catch (err) { return String(err); }
+  });
+  expect(blocked).toMatch(/ERR_BLOCKED_BY_CLIENT|ERR_ABORTED|ERR_FAILED/);
+  await shot(page, 'browser-killed');
+  await page.getByTestId('br-kill').click();
+  await expect(page.getByTestId('br-killed')).toHaveCount(0);
+
+  // tab limit
+  for (let i = 0; i < 8; i++) await page.getByTestId('br-newtab').click();
+  await expect(page.getByTestId('br-tab')).toHaveCount(10);
+  await expect(page.getByTestId('br-newtab')).toBeDisabled();
+
+  // CLOSE BROWSER: one empty tab, cookies wiped
+  const cookiesBefore = await app.evaluate(async ({ session }) => (await session.fromPartition('gg-browser').cookies.get({})).length);
+  expect(cookiesBefore).toBeGreaterThan(0);
+  await page.getByTestId('br-close').click();
+  await expect(page.getByTestId('br-tab')).toHaveCount(1);
+  await expect(page.getByTestId('br-start')).toBeVisible();
+  await expect.poll(() => app.evaluate(async ({ session }) => (await session.fromPartition('gg-browser').cookies.get({})).length)).toBe(0);
+  await app.close();
+  srv.close();
 });

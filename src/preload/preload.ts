@@ -69,6 +69,10 @@ const api: GrayGuseApi = {
     isolation: () => inv('net:isolation'),
     isolationSetup: () => inv('net:isolationSetup'),
   },
+  browser: {
+    clear: () => inv('browser:clear'),
+    onEvent: (cb) => on('gg:browser-event', cb),
+  },
   kde: {
     state: () => inv('kde:state'),
     enable: (on) => inv('kde:enable', on),

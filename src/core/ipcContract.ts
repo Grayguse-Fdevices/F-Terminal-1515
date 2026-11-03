@@ -108,6 +108,11 @@ export interface GrayGuseApi {
     isolation(): Promise<{ supported: boolean; installed: boolean }>;
     isolationSetup(): Promise<Result>;
   };
+  browser: {
+    /** Wipe cookies, storage, cache and open connections of the browser session. */
+    clear(): Promise<void>;
+    onEvent(cb: (e: BrowserEvent) => void): () => void;
+  };
   kde: {
     state(): Promise<KdeState>;
     enable(on: boolean): Promise<KdeState>;
@@ -191,3 +196,6 @@ export interface GrayGuseApi {
 }
 
 export type { Reading };
+
+export interface BrowserDownload { id: number; name: string; state: 'progressing' | 'completed' | 'cancelled' | 'interrupted'; received: number; total: number; path: string }
+export type BrowserEvent = { type: 'newtab'; url: string } | { type: 'popup-blocked'; url: string } | { type: 'download'; d: BrowserDownload };

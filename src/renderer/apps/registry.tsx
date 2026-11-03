@@ -13,6 +13,7 @@ import { Medical } from './Medical';
 import { ImageAnalyse } from './ImageAnalyse';
 import { Uav } from './Uav';
 import { Maps } from './Maps';
+import { Browser } from './Browser';
 
 export interface AppDef {
   id: AppId;
@@ -33,7 +34,7 @@ export const APPS: AppDef[] = [
   { id: 'coms', title: 'Coms', Icon: IconRadio, Component: Coms },
   { id: 'image', title: 'Image Analyse', Icon: IconCamera, Component: ImageAnalyse },
   { id: 'lookup', title: 'Lookup', Icon: IconSearch, fkey: 'F7', Component: Lookup },
-  { id: 'browser', title: 'Internet Browser', Icon: IconGlobe, warn: true, Component: makePlaceholder('browser') },
+  { id: 'browser', title: 'Internet Browser', Icon: IconGlobe, warn: true, Component: Browser },
   { id: 'office', title: 'Office', Icon: IconText, fkey: 'F8', Component: Office },
   { id: 'sysfunc', title: 'SysFunc Admin', Icon: IconPerson, Component: SysFunc },
   { id: 'medical', title: 'Medical Logs', Icon: IconPlus, red: true, Component: Medical },

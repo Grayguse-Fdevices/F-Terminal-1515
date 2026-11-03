@@ -21,6 +21,7 @@ import { WindowsStatusProvider } from '../hal/windows/windowsStatus';
 import { PlaceholderNetworkControl, WindowsNetworkControl, type NetworkControl } from '../hal/network';
 import { Logger } from './logger';
 import { resolvePaths, resourcePath } from './paths';
+import { BrowserHost } from './browser';
 import { ComsKill } from './comsKill';
 import { GgFs } from './ggfs';
 import { installProtocols, registerSchemes } from './protocols';
@@ -69,6 +70,12 @@ const gps = new NoGps();
 const weatherSensor = new NoWeatherSensor();
 let imageryCtl: AbortController | null = null;
 const comsKill = new ComsKill();
+const browser = new BrowserHost({
+  comsKill,
+  downloadsDir: () => path.join(ggfs.root, 'downloads'),
+  send: (e) => win?.webContents.send('gg:browser-event', e),
+  log: (m) => log.info(m),
+});
 const ggfs = new GgFs();
 const medical = new MedicalVault(users, ggfs);
 const nav = new NavService(ggfs, comsKill);
@@ -129,8 +136,10 @@ function createWindow() {
       sandbox: true,
       nodeIntegration: false,
       spellcheck: false,
+      webviewTag: true,
     },
   });
+  browser.attachGuard(win);
   win.setMenu(null);
   win.once('ready-to-show', () => win?.show());
   win.on('blur', () => win?.webContents.send('gg:focus-lost'));
@@ -251,6 +260,7 @@ function registerIpc() {
     contacts.lock();
     stopUserServices();
     llm.stop();
+    await browser.clear();
     await radio.pttUp();
   });
 
@@ -481,6 +491,7 @@ function registerIpc() {
   radio.onReceive((seg) => win?.webContents.send('gg:radio-rx', seg));
 
   // ---- files
+  ipcMain.handle('browser:clear', authed(() => browser.clear()));
   ipcMain.handle('fs:roots', authed(() => ggfs.roots()));
   ipcMain.handle('fs:removable', authed(async () => {
     if (!netHelper) return ggfs.removableRoots();
@@ -564,9 +575,11 @@ app.whenReady().then(async () => {
 
   installProtocols(path.join(__dirname, '../renderer'), ggfs, () => settings.imageryDir);
   comsKill.install();
+  browser.install();
   app.on('web-contents-created', (_e, wc) => {
     hookFKeys(wc);
-    wc.setWindowOpenHandler(() => ({ action: 'deny' }));
+    // Browser tabs (<webview>) get their own handler (BrowserHost): link → new tab, scripted pop-ups blocked.
+    if (wc.getType() !== 'webview') wc.setWindowOpenHandler(() => ({ action: 'deny' }));
   });
   registerIpc();
   createWindow();

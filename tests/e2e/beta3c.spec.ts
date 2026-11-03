@@ -67,19 +67,24 @@ test('Maps: GR grid + rulers, compass, click = POI, route stops/leg speed via ri
   for (const [x, y] of pts) await page.mouse.click(x, y);
   await expect(page.getByTestId('route-row')).toHaveCount(3);
   await page.getByTestId('mode-route').click(); // stop adding
-  const mb = (await map.boundingBox())!; // map shrinks when the table opens – recompute positions
+  let mb = (await map.boundingBox())!; // map shrinks when the table opens – recompute positions
   // MapLibre keeps the centre and zoom when the container shrinks, so points shift by the change in centre position.
   const scale = (p: number[]) => [p[0] - (box.x + box.width / 2) + (mb.x + mb.width / 2), p[1] - (box.y + box.height / 2) + (mb.y + mb.height / 2)];
-  await page.waitForTimeout(800);
-  const [x2, y2] = scale(pts[1]);
-  await page.mouse.click(x2, y2, { button: 'right' });
-  await expect(page.getByTestId('map-ctx')).toBeVisible();
+  // Software GL under load can take a moment to settle after the resize: retry the right-click until the menu opens.
+  await expect(async () => {
+    mb = (await map.boundingBox())!;
+    const [x2, y2] = scale(pts[1]);
+    await page.mouse.click(x2, y2, { button: 'right' });
+    await expect(page.getByTestId('map-ctx')).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: 20_000 });
   await page.getByTestId('ctx-stop').fill('15');
   await page.getByTestId('ctx-ok').click();
   await expect(page.getByTestId('stop-1')).toHaveValue('15');
-  const [x3, y3] = scale(pts[2]);
-  await page.mouse.click((x2 + x3) / 2, (y2 + y3) / 2, { button: 'right' });
-  await expect(page.getByTestId('ctx-speed')).toBeVisible();
+  const [x2, y2] = scale(pts[1]), [x3, y3] = scale(pts[2]);
+  await expect(async () => {
+    await page.mouse.click((x2 + x3) / 2, (y2 + y3) / 2, { button: 'right' });
+    await expect(page.getByTestId('ctx-speed')).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: 20_000 });
   await page.getByTestId('ctx-speed').fill('2');
   await page.getByTestId('ctx-ok').click();
   await expect(page.getByTestId('route-totals')).toContainText('DURATION');

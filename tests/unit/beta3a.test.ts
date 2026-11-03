@@ -118,3 +118,25 @@ describe('image annotations', () => {
     expect(v).toEqual({ s: 2, tx: -100, ty: -50 });
   });
 });
+
+import { isInsecure, toUrl, SEARCH_URL } from '../../src/core/browserUrl';
+import { safeDownloadName, uniquePath } from '../../src/main/browser';
+describe('browser address bar and downloads', () => {
+  it('maps input to URLs or DuckDuckGo Lite searches and blocks other schemes', () => {
+    expect(toUrl('example.com')).toBe('https://example.com/');
+    expect(toUrl('http://example.com/a?b=1')).toBe('http://example.com/a?b=1');
+    expect(toUrl('bom.gov.au/nsw')).toBe('https://bom.gov.au/nsw');
+    expect(toUrl('grafton weather')).toBe(`${SEARCH_URL}grafton%20weather`);
+    expect(toUrl('file:///C:/Windows')).toBeNull();
+    expect(toUrl('javascript:alert(1)')).toBeNull();
+    expect(toUrl('localhost:8080/x')).toBe('https://localhost:8080/x');
+    expect(isInsecure('http://a.b')).toBe(true);
+    expect(isInsecure('https://a.b')).toBe(false);
+  });
+  it('sanitises download names and never overwrites', () => {
+    expect(safeDownloadName('../..\\evil:name?.exe')).toBe('_.._evil_name_.exe');
+    expect(safeDownloadName('CON.txt')).toBe('download');
+    const taken = new Set(['/d/a.pdf', '/d/a (2).pdf']);
+    expect(uniquePath('/d', 'a.pdf', (p) => taken.has(p))).toBe('/d/a (3).pdf');
+  });
+});
