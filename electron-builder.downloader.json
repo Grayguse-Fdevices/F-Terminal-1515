@@ -1,0 +1,14 @@
+{
+  "appId": "au.grayguse.imagerydownloader",
+  "productName": "GrayGuse Imagery Downloader",
+  "directories": { "output": "release-downloader", "buildResources": "build" },
+  "extraMetadata": { "main": "dist/downloader/main.js", "name": "grayguse-imagery-downloader" },
+  "files": ["dist/downloader/**/*", "package.json"],
+  "extraResources": [
+    { "from": "tools/nsw-imagery/nsw-areas.json", "to": "nsw-areas.json" },
+    { "from": "resources/icon.png", "to": "icon.png" }
+  ],
+  "afterPack": "./scripts/after-pack.mjs",
+  "win": { "icon": "build/icon.ico", "signAndEditExecutable": false, "target": [{ "target": "portable", "arch": ["x64"] }] },
+  "portable": { "requestExecutionLevel": "user", "artifactName": "GrayGuse-Imagery-Downloader-${version}-x64.${ext}" }
+}

@@ -22,3 +22,10 @@
 - Office (notes, scientific calculator with saved calcs, named stopwatches/countdowns pinned to the banner, ±5-year calendar), Lookup (files, articles, USB LLM), Medical (encrypted CASEVAC/minor logs, PDF export, Med Info), Image Analyse (import, preview, edit/export), UAV cockpit layout (placeholders), Maps (offline map, terrain, POIs, routes with MGRS/ETA/true+magnetic headings, weather with cache).
 - Findings: the map canvas needed its own positioning context (it rendered over the header); WebGL is unavailable on the headless build machine → software-GL switch for tests; electron-builder's NSIS target needs Wine on Linux → installer built with makensis directly.
 - Tests: 38 unit, 8 end-to-end flows (Linux/Xvfb). Windows artefacts cross-built; Windows-only paths (PowerShell helper, radio switching, installer) need the manual checks in LIMITATIONS.md.
+
+## 03NOV2026 – Imagery downloader (ahead of Beta 3)
+- NSW imagery pack defined: 0.25 m (z16–19) Grafton→border region + 4 m (z0–15) 250 km band; 3,700,864 tiles (~55–110 GB).
+- Shared download engine `src/main/imagery/downloader.ts` (fast→slow adaptive, resume, update, logs) + standalone
+  Windows app `GrayGuse Imagery Downloader`. Tested against simulated ArcGIS servers (unit + e2e); the real
+  NSW service could not be reached from the build environment – first real run is the user's TEST.
+- PowerShell route abandoned: running a downloaded PowerShell binary to test it was not permitted here.
