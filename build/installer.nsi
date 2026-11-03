@@ -21,7 +21,10 @@ InstallDir "$LOCALAPPDATA\Programs\GrayGuse"
 InstallDirRegKey HKCU "Software\GrayGuse" "InstallDir"
 RequestExecutionLevel user
 BrandingText "GrayGuse beta ${VERSION}"
-VIProductVersion "0.2.0.0"
+!ifndef VPVERSION
+  !define VPVERSION "0.0.0.0"
+!endif
+VIProductVersion "${VPVERSION}"
 VIAddVersionKey "ProductName" "GrayGuse"
 VIAddVersionKey "FileDescription" "GrayGuse F-TERMINAL 1515 installer"
 VIAddVersionKey "FileVersion" "${VERSION}"

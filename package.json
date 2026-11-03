@@ -1,7 +1,7 @@
 {
   "name": "grayguse",
   "productName": "GrayGuse",
-  "version": "0.2.0-beta.2",
+  "version": "0.3.0-beta.3",
   "description": "GrayGuse F-TERMINAL 1515 - Windows beta",
   "private": true,
   "main": "dist/main/main.js",

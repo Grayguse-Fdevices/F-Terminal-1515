@@ -96,3 +96,22 @@ same position, followed by app settings/information; the bottom panel holds cont
 | Maps | `apps/mapEngine.ts` (PMTiles via IPC range reads, Natural Earth fallback, terrain, elevation, WMM declination, `MapProvider` interface for future imagery), `core/nav.ts` (distance, bearings, ETAs), `main/nav.ts` (Open-Meteo weather + elevation, cache) |
 | F3 | `main.ts › setComsKilled`: blocks GrayGuse traffic, switches Wi-Fi/BT radios off via the Windows Radio API (fallback: `netsh wlan disconnect`), restores only what it turned off |
 | Packaging | `scripts/after-pack.mjs` (icon + version via resedit), `build/installer.nsi` + `scripts/build-installer.mjs` (makensis, no Wine) |
+
+## Beta 3 additions
+
+| Area | Module(s) |
+|---|---|
+| Primary task display | `store.ts` (`ptd`), `shell/Shell.tsx`: after BACK the last app stays in the main panel until another app opens; side/bottom panels return to the launcher. Hidden app layers are `visibility:hidden` + no pointer events (fixes the Maps overlap). |
+| Alerts / tones | `officeTimers.ts` (countdown → persistent ACK alert, tone every 2 s unless Night/Quiet), `tones.ts` (`holdTone`, `startSiren`), `shell/Overlays.tsx` (banner/corner alerts, F12 siren + flashing label) |
+| Users / shared keys | `core/auth.ts` key slots: each shared key (contacts) wrapped per user with that user's data key; admin-only user creation; `main/contacts.ts` (encrypted shared contacts vault), `main/prefs.ts` (per-user colour scheme/units) |
+| Colour schemes | `core/colour.ts` (WCAG contrast ≥ 7:1), `components/ColourWheel.tsx`, `renderer/scheme.ts` (`--gg-panel-bg/fg` only – PTD and messages unchanged) |
+| Units | `core/units.ts` (metric/imperial; UAV always kt/ft/hPa) |
+| Coms | `apps/coms/{Wlan,Ethernet,Bluetooth,Cellular,Signal}Page.tsx`; `core/net.ts` (netsh/NetAdapter parsing, profile XML); `hal/network.ts`; PowerShell helper commands in `resources/sysinfo-win.ps1` |
+| Phone link | `main/kdeconnect/` – KDE Connect protocol v7 inside GrayGuse (UDP 1716 discovery, TCP 1716–1764 + mutual TLS, pinned certificate fingerprints, `cert.ts` self-signed RSA-2048 via a small DER builder): pair, dial (share `tel:`), SMS send/read, battery |
+| Signal | `main/signal/service.ts` – signal-cli `link` (QR) + `jsonRpc` over stdio; up to 5 elected chats; nothing saved to disk |
+| F3 isolation | `main.ts › setComsKilled` + scheduled tasks `\GrayGuse\Isolate` / `\GrayGuse\Restore` (SYSTEM, installed once by `resources/net-isolation/SETUP-NETWORK-ISOLATION.ps1`); fallback: WLAN radio/disconnect + BT radio. `main/comsKill.ts` blocks all GrayGuse sessions (the browser session strictly, including localhost). |
+| Maps | `core/grid.ts` (UTM zone at map centre, MGRS/lat-long rulers), `apps/maps/{gridOverlay.ts,Compass.tsx}`, `core/nav.ts` (stops, leg speeds, gain/descent totals), `ggtile://nsw/z/x/y` imagery protocol, `hal/interfaces.ts` `GpsProvider` / `WeatherSensorProvider` retrofit points |
+| Imagery | `main/imagery/downloader.ts` (shared engine) + standalone downloader app; `tools/nsw-imagery/nsw-areas.json` |
+| Image Analyse | `core/annotations.ts`, `apps/image/Annotator.tsx` (zoom/pan, dots, Shift chains, names, `NAME.ggann.json` sidecar, annotated export); removable-media detection `fs:removable` (Windows: helper `drives` = Removable drive type or USB/SD bus) |
+| Internet Browser | `main/browser.ts` (`BrowserHost`: in-memory `gg-browser` partition, permission denial, window-open policy, http/https only, downloads, wipe), `apps/Browser.tsx` (`<webview>` tabs, max 10), `core/browserUrl.ts` |
+| Medical | single-column forms; `core/medical.ts › migrateFields` folds Beta 2 fields into the new ones |

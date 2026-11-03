@@ -29,3 +29,10 @@
   Windows app `GrayGuse Imagery Downloader`. Tested against simulated ArcGIS servers (unit + e2e); the real
   NSW service could not be reached from the build environment – first real run is the user's TEST.
 - PowerShell route abandoned: running a downloaded PowerShell binary to test it was not permitted here.
+
+## 03NOV2026 – Beta 3
+- Phase A (shell): PTD, Maps overlap fix, countdown ACK alerts, held error tone, F12 3 s + siren, red Medical Logs, units, colour schemes (≥ 7:1), admin-only users, shared contacts key slots, SysFunc rebuilt.
+- Phase B (Coms): WLAN manager, Ethernet, Bluetooth, KDE Connect protocol inside GrayGuse, signal-cli, full F3 isolation with SYSTEM tasks. Findings: node-forge advisories → own DER certificate builder; KDE reconnect after restart needed a re-broadcast.
+- Phase C (Maps): GR/lat-long rulers, compass rose, click-to-POI, route stops/leg speeds, totals, imperial units, NSW imagery + hybrid + map packs, GPS/sensor retrofit points. Finding: route layers were skipped while tiles loaded (`isStyleLoaded()` false) → check the source instead; a missing glyph (⏸) broke the waypoint layer.
+- Phase D: UAV CONNECT placeholder, single-column Medical, image annotations + removable-media import queue, Internet Browser. Findings: drawing an `ggfile://` image taints the canvas → export decodes the bytes; `<webview>` needs `allowpopups` for link-to-new-tab, with all requests still denied by the main process; the generic window-open handler had to skip webviews.
+- Tests: 67 unit, 17 end-to-end flows (Linux/Xvfb). Windows-only paths are on the Beta 3 manual list in LIMITATIONS.md.

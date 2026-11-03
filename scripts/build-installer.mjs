@@ -17,5 +17,5 @@ const src = path.resolve('release/win-unpacked');
 if (!fs.existsSync(path.join(src, 'GrayGuse.exe'))) throw new Error('release/win-unpacked missing – run electron-builder first');
 const out = path.resolve(`release/GrayGuse-F-TERMINAL-${pkg.version}-Setup-x64.exe`);
 const env = { ...process.env, NSISDIR: nsisRoot };
-execFileSync(makensis, ['-V2', `-DVERSION=${pkg.version}`, `-DSRC=${src}`, `-DOUTFILE=${out}`, path.resolve('build/installer.nsi')], { stdio: 'inherit', env, cwd: path.resolve('build') });
+execFileSync(makensis, ['-V2', `-DVERSION=${pkg.version}`, `-DVPVERSION=${pkg.version.split('-')[0]}.0`, `-DSRC=${src}`, `-DOUTFILE=${out}`, path.resolve('build/installer.nsi')], { stdio: 'inherit', env, cwd: path.resolve('build') });
 console.log(`installer: ${out} (${(fs.statSync(out).size / 1e6).toFixed(1)} MB)`);

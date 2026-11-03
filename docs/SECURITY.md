@@ -35,3 +35,12 @@ Planned scope when enabled:
 - **File access** from the UI is limited to `C:\GRAYGUSE PC` and removable drives; writes/deletes only inside GRAYGUSE PC; folders cannot be deleted from GrayGuse.
 - **Local LLM** listens on 127.0.0.1 only. Its answers can be wrong – reference use only.
 - **Weather/elevation** requests send coordinates to Open-Meteo when online; blocked while F3 is engaged.
+
+## Beta 3
+- **User management:** only the admin (user 1) can create users. New users get their own data key; shared keys (contacts) are wrapped for them with their data key (key slots) – the admin's key is never shown to them.
+- **Shared contacts** (`office\contacts.ggvault`): AES-256-GCM with a random shared key; each user's slot is unlocked by their own encryption key. Losing every user's key loses the contacts.
+- **Phone link (KDE Connect):** pairing must be accepted on both devices; the peer's certificate fingerprint is pinned at pairing and checked on every connection (mutual TLS). Messages and call actions only go to paired phones. Listening ports: UDP 1716, TCP 1716–1764 (local network). F3 stops it.
+- **Signal (signal-cli):** unofficial client; GrayGuse is a linked device of the phone's Signal account. The signal-cli data folder (in the GrayGuse data folder) holds the linked-device keys – protect the PC accordingly. Messages are not written to disk by GrayGuse.
+- **Internet Browser:** in-memory session (no history, cookies or cache survive CLOSE BROWSER, sign-out or restart); camera, microphone, location, notifications, USB/serial/HID and every other permission denied; scripted pop-ups blocked; only http/https; insecure pages flagged; downloads are saved, never opened automatically; F3 blocks it completely (including localhost). The user agent does not advertise Electron/GrayGuse.
+- **F3 isolation tasks** run as SYSTEM and only enable/disable network adapters listed in their own state file; installing them needs one elevated run of `SETUP-NETWORK-ISOLATION`.
+- **Image annotations** (`*.ggann.json`) and annotated exports are plain files in GRAYGUSE PC.

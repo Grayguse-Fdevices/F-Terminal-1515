@@ -5,8 +5,8 @@
 - Many laptops need **Fn** (or Fn-Lock) to send F1–F12 instead of media keys. Set Fn-Lock in the BIOS/keyboard for field use.
 - **Night (F2):** the red filter applies to GrayGuse only, not the whole desktop. Brightness can only be set on displays that support WMI brightness (most laptop panels; external monitors usually don't). Volume uses Core Audio. Neither is raised when Night is turned off.
 - **Quiet (F1):** GrayGuse goes black and mutes; the backlight is not switched off (Windows wakes the screen on any input). Keyboard/indicator LED control is not available on Windows.
-- **Coms kill (F3):** only GrayGuse's own connections are cut and blocked; local services on 127.0.0.1 are allowed.
-- Wi-Fi parsing uses English `netsh` output; on non-English Windows the WLAN indicator shows "unavailable".
+- **Coms kill (F3):** full PC isolation needs the one-time admin setup (SysFunc › Network isolation). Without it F3 cuts GrayGuse links, switches WLAN/BT off and blocks GrayGuse traffic, but Ethernet stays up.
+- WLAN parsing uses English `netsh` output; on non-English Windows the WLAN indicator shows "unavailable".
 - Battery runtime comes from Chromium; desktops without a battery show 100% / AC.
 
 ## Must be tested manually on Windows (not possible from the Linux build machine)
@@ -36,3 +36,25 @@
 6. Lookup › LLM with your USB (see AI-MEDIA.md).
 7. Image Analyse: import from an SD card; open a RAW file from your camera; play an MP4.
 8. Medical PDF export opens in a PDF reader with the marking on every page.
+
+## Beta 3 limitations
+- **WLAN scanning** on Windows 11 24H2+ needs Location services on (Windows rule for Wi-Fi scans); GrayGuse shows a message when scanning is blocked.
+- **KDE Connect** implements protocol v7 (current Android app). Older/newer protocol versions may not pair. Windows Firewall asks to allow GrayGuse on first start of the phone link – allow **Private networks**. The phone and PC must be on the same network (or use CONNECT BY IP).
+- **SMS reading** depends on the KDE Connect app's SMS permission on the phone; dialling hands the number to the phone's dialler (the call is placed on the phone).
+- **Signal** needs signal-cli + Java 21 in `GRAYGUSE PC\tools\signal-cli`. signal-cli is unofficial and may break when Signal changes its servers; update signal-cli if linking fails.
+- **Bluetooth pairing** of devices that need a PIN may still require Windows Settings.
+- **Satellite imagery** covers NSW only (QLD shows the street map). Without the pack, imagery views show the street map.
+- **Linux-only items** (marked `*` in SysFunc) are placeholders on Windows.
+- **Browser** runs the Chromium engine bundled with GrayGuse; there is no extension support, no password saving and no printing.
+
+## Must be tested manually on Windows (Beta 3)
+1. SysFunc › Network isolation: run the setup (UAC prompt once). F3: Ethernet, WLAN and cellular adapters go off, BT off, status bar shows isolated; F3 again restores exactly what was on before. Repeat from SysFunc › ISOLATE PC.
+2. Coms › WLAN: scan, connect to a new network (password), switch, disconnect, forget; full info for the connected network; location-services message if scanning is blocked.
+3. Coms › Ethernet: plugged in → adapter info + live speeds; unplugged → "NO ETHERNET CONNECTION – WLAN ACTIVE".
+4. Coms › Bluetooth: saved + new devices, pair, forget, rescan.
+5. Coms › Cellular: install KDE Connect on the Android phone, same WLAN, pair from both sides; dial a number (phone rings out), send an SMS, read conversations; contacts with notes (admin sets up the shared key at first start; a second user can read them with their own key).
+6. Coms › Signal: install signal-cli, link with the QR (phone: Signal › Settings › Linked devices), elect ≤ 5 chats, send/receive.
+7. Browser: search, open an http site (warning), download a file (appears in GRAYGUSE PC › downloads), camera/mic test sites are denied, KILL ALL CONNECTIONS blocks everything, CLOSE BROWSER signs you out of sites.
+8. Image Analyse › Import image: insert an SD card / USB stick → appears automatically; remove → "NO REMOVABLE MEDIA FOUND". EDIT FIRST queue, COMPLETE, SAVE ALL. Preview: zoom, dots, Shift chains, naming, EXPORT ANNOTATED.
+9. Maps: imagery pack from D:\ (Map packs › set folder), hybrid toggle, grid/rulers, compass, route stops/speeds, imperial.
+10. Countdown alert ACK + repeating tone; F4 held with no channel holds the error tone; F12 3 s hold + siren; colour schemes per user; shut down / restart confirmation.

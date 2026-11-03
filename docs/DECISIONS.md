@@ -51,3 +51,28 @@
 - Map pack covers NSW + QLD in full (a superset of the 300 km coastal band) – simpler and larger, as requested.
 - Assisted NSIS installer is built with makensis directly (electron-builder's NSIS target needs Wine on Linux).
 - `GRAYGUSE_SOFTWARE_GL=1` enables SwiftShader WebGL for PCs/VMs without a usable GPU (used by the tests).
+
+## Beta 3 (approved 03NOV2026)
+
+| # | Decision |
+|---|---|
+| D29 | Countdown end: persistent ACK alert; tone repeats until ACK (silent in Night/Quiet). Banner countdown flashes red/black; others alert bottom-right. |
+| D30 | Error while holding a key (e.g. F4 with no channel) holds the error tone until release. |
+| D31 | F12: hold 3 s, then confirm. Fast siren from the three tones + flashing red label until confirm/cancel; silent in Night, Quiet or when muted. |
+| D32 | UAV: CONNECT UAV in the right panel; placeholders `LINK: NOT CONNECTED`, `WARNING: PLACEHOLDER INFO`; kt / ft / hPa. |
+| D33 | PTD: the last app stays in the main panel after BACK until another app is launched; side/bottom panels do not keep the app; logo after sign-in. Medical Logs red in the launcher. |
+| D34 | SysFunc: volume/brightness, Night, mute, WLAN/BT, units, F3 isolation, shut down/restart (confirmed), system info, colour schemes; Linux-only items marked `*`. Only the admin creates users. |
+| D35 | "Wi-Fi" renamed WLAN everywhere. Coms: WLAN manager, Ethernet info, Bluetooth manager, Cellular via KDE Connect (implemented in GrayGuse; phone runs the KDE Connect app), Signal via signal-cli (≤ 5 chats). |
+| D36 | Contacts: one shared encrypted document; every user unlocks it with their own key (key slots); the admin is asked to set it up at first start. |
+| D37 | F3 isolates the whole PC (all adapters via the SYSTEM task, BT off, all GrayGuse links); pressing again restores exactly the previous state; also in SysFunc. |
+| D38 | Browser: built-in, ≤ 10 tabs, no history, in-memory session, insecure warning, camera/mic/location/pop-ups blocked, downloads to `GRAYGUSE PC\downloads`, search DuckDuckGo Lite, KILL ALL CONNECTIONS = F3. |
+| D39 | Maps: GR (MGRS) rulers with lat/long toggle, compass rose; grid follows the UTM zone at the map centre; click adds POI (PAN/ADD POI removed); "Explore and POIs" / "Routes"; right-click vertex = stop, right-click leg = speed; duration/gain/descent; imperial option. GPS + weather-sensor retrofit points. |
+| D40 | Satellite imagery: NSW Spatial Services (CC BY 4.0), 4 m to 250 km inland + 0.25 m Grafton→QLD border region; replaces the street map except in QLD; hybrid labels off by default; separate updatable pack. |
+| D41 | Image Analyse: wheel zoom; click = dot + label; Shift-click chains lines (release Shift ends); right-click names/deletes; annotations saved beside the photo (`.ggann.json`) + annotated export. Import shows removable media automatically ("NO REMOVABLE MEDIA FOUND"), then IMPORT TO LOCAL DRIVE or EDIT FIRST (queue with COMPLETE / SAVE ALL TO LOCAL DRIVE → `photos\edited`). |
+| D42 | Medical forms simplified to a single column; Beta 2 logs migrate automatically. |
+
+### Implementation choices (Beta 3)
+- KDE Connect certificates are built with a ~150-line DER encoder instead of node-forge (current node-forge releases had open advisories whose fixes were too new to adopt).
+- Browser pop-ups: `allowpopups` is set on each `<webview>` only so that every window request reaches the main-process handler, which always denies it; user link clicks that ask for a new tab open a GrayGuse tab instead.
+- Removable media on Windows = drive type Removable **or** a USB/SD/MMC bus (USB hard drives report "Fixed").
+- Image annotations use image-pixel coordinates, so they stay aligned at any zoom and in the export.
