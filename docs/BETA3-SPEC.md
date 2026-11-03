@@ -1,0 +1,30 @@
+# Beta 3 specification (from the 03NOV2026 request + answers) – the build checklist
+
+Target hardware (final): Linux-only laptop in a Pelican case, 8–16 GB RAM, 4–6 core Intel, 128–500 GB drive
+(+ optional drives). Only Linux + GrayGuse on it. Windows remains the testbench.
+
+| # | Requirement | Decisions / answers |
+|---|---|---|
+| 1 | Countdown end → persistent message with **ACK** button; tone repeats until ACK. Banner countdown flashes **red/black** when finished. Countdown not on the banner → same message in a different, non-distracting place. | No tone in Night or Quiet (visual only). Non-banner alert sits bottom-right. |
+| 2 | Holding F4 with no channel – or any error while holding a button – holds the error tone until release. | |
+| 3 | F12 hold = **3 s**, still needs the confirm press. Fast **siren** from the three tones + flashing red warning label. | Siren runs from zeroise screen open until confirm/cancel. Silent in Night, when audio is muted, and in Quiet. |
+| 4 | UAV Cockpit: drone status hidden until **CONNECT UAV** (centred in the right window). After pressing: existing info + placeholders e.g. `LINK: NOT CONNECTED`, `WARNING: PLACEHOLDER INFO`. | Aviation units: knots, ft; pressure stays hPa. |
+| 5 | Fix overlap bug (Maps drawing over other apps/landing). **PTD** (primary task display): after BACK, the last app stays in the big screen until another app is launched; others keep running in background. | Bottom panel does **not** keep the app's info (shows landing text). After sign-in the PTD shows the GrayGuse logo. |
+| 6 | "Medical Logs" in the launcher in **red**. | |
+| 7 | SysFunc: volume slider, brightness slider, Night button, other useful computer settings; unsupported on Windows → Linux placeholder marked `*`. | Add: mute, WLAN/BT on/off, units, network isolation (F3) toggle, shutdown/restart PC (confirm), system info, Linux `*` placeholders (screen timeout, keyboard backlight, date/time, power profile). **Admin can create users; other users cannot.** |
+| 8 | Coms **WLAN** browser + connections: switch, add, disconnect, remove networks; connected info (IP, MAC, WPA2 …). Rename Wi-Fi → **WLAN** everywhere. | Windows 11 needs Location services for scanning → show `SCAN BLOCKED – ENABLE LOCATION`. Passwords stored by Windows. |
+| 9 | Cellular: phone forwarding (cheap phone), add phone + number, dialler, contacts with notes in **one shared document 'contacts'**. | **KDE Connect protocol implemented inside GrayGuse** (phone runs the KDE Connect app). Contacts **encrypted**; shared by all users; every user opens it with their own encryption key (key slots – no universal key). Stored `GRAYGUSE PC\office\contacts.ggvault`. Admin sets up the shared key once on first Beta 3 start. |
+| 10 | Ethernet: connection info + current speeds; not connected → `NO ETHERNET CONNECTION – WLAN ACTIVE`. | |
+| 11 | Bluetooth: browse new & saved devices, forget, rescan. | Windows device APIs; clear message if Windows refuses (pairing may show Windows' own dialog). |
+| 12 | Signal: up to 5 elected chats/groups forwarded into a GrayGuse messaging UI when online. | Use **signal-cli** (linked device). Unofficial; needs Java on Windows. |
+| 13 | SysFunc colour schemes: primary (background) + font/accent colour, colour wheel, block unusable combinations, save + name with two-box preview. Only the white regions change; PTD always original; message colours unchanged. | Contrast ≥ 7:1. Schemes saved **per user**, restored at sign-in; sign-out returns to default. |
+| 14 | Internet browser: built-in, ≤ 10 tabs, obvious close, no history, insecure warning; **kill switch** for all Ethernet/WLAN/Cell. | **F3 = kill everything** (PC virtually offline), toggle; turning off restores previous state where possible; also in SysFunc. Ethernet control via an admin task installed once. Downloads → `GRAYGUSE PC\downloads`. Search: secure, bare-bones (DuckDuckGo Lite). Camera/mic/location/pop-ups blocked. |
+| 15 | GPS + weather architecture in Maps weather (retrofit points). | GPS + optional weather sensors (barometer, temp, wind); sensor readings marked LOCAL SENSOR; GPS supplies location. |
+| 15b | Routes: right-click vertex → stop + duration; right-click edge → leg speed. Saved routes show **duration** and **total elevation gain**. **All units switchable to imperial** in SysFunc. | Also total descent. Imperial: mi, ft, mph, °F, wind mph. UAV always kt/ft. Pressure hPa. |
+| 16 | Map grid overlay + coordinate rulers on x and y axes in **GR (MGRS)**, toggle to lat/long. Compass rose with degrees. Remove PAN and ADD POI buttons; default click = add POI. Rename **Explore → "Explore and POIs"**, **Saved routes → "Routes"**. | Grid follows the UTM zone at map centre. |
+| 17 | Preview image: wheel zoom; click → dot + label; Shift+click → dots joined by lines (keeps chaining while Shift held, ends when Shift released); right-click names dots/lines. | Annotations saved beside the photo (`.ggann.json`); export with marks drawn on. |
+| 18 | Import image: removable media shown automatically; after selecting: **Import to local drive** or **Edit first**; multiple edits queue; **Complete** for current; **Save all to local drive** → edited folder. | None found → `NO REMOVABLE MEDIA FOUND`. Complete saves current to `photos\edited` and opens next; Save all saves the rest (as edited so far). |
+| 18b | Medical logs: single column, simplified. | Minor: Patient, Time, Complaint, Vitals (one line), Treatment, Notes. CASEVAC: 9 short lines + MIST. Existing logs migrated without data loss. |
+| 19 | Satellite imagery for Maps: NSW, 250 km inland; recent, highest quality; replaces street view except QLD; separate downloadable/updatable pack. | Base 4 m (z0–15) + 0.25 m (z16–19) Grafton→border region; NSW Spatial Services, CC BY 4.0, non-commercial. Pack on user's `D:\` (folder selectable). Hybrid roads/labels overlay toggle (off by default). Map packs manager in Maps uses the shared downloader engine. |
+
+General: messages stay green/magenta; warnings/errors red. Keep everything runnable; push to GitHub after each phase.
