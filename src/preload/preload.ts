@@ -107,6 +107,7 @@ const api: GrayGuseApi = {
   },
   fs: {
     roots: () => inv('fs:roots'),
+    removable: () => inv('fs:removable'),
     list: (d) => inv('fs:list', d),
     readText: (p) => inv('fs:readText', p),
     writeText: (p, t) => inv('fs:writeText', p, t),

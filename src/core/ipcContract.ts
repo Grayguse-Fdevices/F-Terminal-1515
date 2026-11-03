@@ -146,6 +146,8 @@ export interface GrayGuseApi {
   };
   fs: {
     roots(): Promise<FsRoot[]>;
+    /** Removable media (USB sticks, SD cards, USB drives). */
+    removable(): Promise<FsRoot[]>;
     list(dir: string): Promise<FsEntry[]>;
     readText(p: string): Promise<string | null>;
     writeText(p: string, text: string): Promise<void>;

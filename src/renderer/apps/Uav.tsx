@@ -1,11 +1,11 @@
-/** UAV Cockpit (beta): layout and integration points only. No aircraft is connected and no commands are sent. */
+/** UAV Cockpit (beta): layout and integration points only. No aircraft is connected and no commands are sent. Aviation units: kt, ft, hPa. */
+import { useState } from 'react';
 import { AppFrame, type AppProps } from '../shell/AppFrame';
 import { IconDrone } from '../components/icons';
 
 const NA = '---';
 
 function Hud() {
-  // Attitude indicator, speed and altitude tapes, heading – all placeholders until telemetry exists.
   return (
     <svg className="hud" viewBox="0 0 1000 560" preserveAspectRatio="xMidYMid meet" aria-label="Flight display (no telemetry)">
       <g stroke="currentColor" fill="none" strokeWidth="3">
@@ -16,8 +16,8 @@ function Hud() {
         <rect x="380" y="490" width="240" height="50" />
       </g>
       <g fill="currentColor" fontFamily="GG Sans, monospace" fontWeight="700" fontSize="28" textAnchor="middle">
-        <text x="105" y="120">GS km/h</text><text x="105" y="292">{NA}</text><text x="105" y="470">AS {NA}</text>
-        <text x="895" y="120">ALT m</text><text x="895" y="292">{NA}</text><text x="895" y="470">VS {NA}</text>
+        <text x="105" y="120">GS kt</text><text x="105" y="292">{NA}</text><text x="105" y="470">IAS {NA}</text>
+        <text x="895" y="120">ALT ft</text><text x="895" y="292">{NA}</text><text x="895" y="470">VS {NA} fpm</text>
         <text x="500" y="525">HDG {NA}°</text>
         <text x="500" y="60" fontSize="24">ROLL {NA}° · PITCH {NA}°</text>
       </g>
@@ -26,9 +26,10 @@ function Hud() {
 }
 
 export function Uav({ slots }: AppProps) {
+  const [connected, setConnected] = useState(false);
   const rows: Array<[string, string]> = [
-    ['Link', 'NO UAV CONNECTED'], ['Aircraft', NA], ['Flight mode', NA], ['Armed', NA], ['Battery', NA], ['Flight time left', NA],
-    ['GNSS sats / fix', NA], ['Home distance', NA], ['Home bearing', NA], ['RSSI / link quality', NA], ['Video link', NA], ['Warnings', 'NONE (NO DATA)'],
+    ['LINK', 'NOT CONNECTED'], ['WARNING', 'PLACEHOLDER INFO'], ['Aircraft', NA], ['Flight mode', NA], ['Armed', NA], ['Battery', NA], ['Flight time left', NA],
+    ['GNSS sats / fix', NA], ['Altitude (AMSL)', `${NA} ft`], ['Ground speed', `${NA} kt`], ['QNH', `${NA} hPa`], ['Home distance', NA], ['Home bearing', NA], ['RSSI / link quality', NA], ['Video link', NA],
   ];
   return (
     <AppFrame slots={slots} title="UAV Cockpit" icon={<IconDrone />}
@@ -39,7 +40,13 @@ export function Uav({ slots }: AppProps) {
           <span className="tag amber uav-tag">PLACEHOLDER DISPLAY – NO TELEMETRY</span>
         </div>
       }
-      side={<><h3>Drone status</h3><table className="kv"><tbody>{rows.map(([k, v]) => <tr key={k}><th>{k}</th><td>{v}</td></tr>)}</tbody></table></>}
+      side={connected ? (
+        <><h3>Drone status</h3>
+          <table className="kv" data-testid="uav-status"><tbody>{rows.map(([k, v]) => <tr key={k}><th>{k}:</th><td className={k === 'LINK' || k === 'WARNING' ? 'c-red' : undefined}>{v}</td></tr>)}</tbody></table>
+          <button className="btn dark" style={{ marginTop: '1rem' }} onClick={() => setConnected(false)} data-testid="uav-disconnect">DISCONNECT</button></>
+      ) : (
+        <div className="uav-connect"><button className="btn sel" onClick={() => setConnected(true)} data-testid="uav-connect">CONNECT UAV</button></div>
+      )}
       bottom={
         <div className="uav-controls">
           {['ARM', 'TAKE OFF', 'HOLD', 'RTH', 'LAND', 'GIMBAL ▲', 'GIMBAL ▼', 'ZOOM +', 'ZOOM −', 'PHOTO', 'RECORD'].map((c) => <button key={c} className="btn dark" disabled>{c}</button>)}

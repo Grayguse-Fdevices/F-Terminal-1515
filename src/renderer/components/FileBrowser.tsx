@@ -19,7 +19,7 @@ export interface FileBrowserProps {
   filter?: (e: FsEntry) => boolean;
   onOpen: (e: FsEntry) => void;
   /** Multi-select mode: clicking files toggles selection. */
-  pick?: { label: string; onPick: (files: FsEntry[]) => void };
+  pick?: { label: string; onPick: (files: FsEntry[]) => void; testid?: string; more?: { label: string; onPick: (files: FsEntry[]) => void; testid: string }[] };
   refreshKey?: number;
   testid?: string;
 }
@@ -95,8 +95,10 @@ export function FileBrowser({ start, lockTo, allowDrives, filter, onOpen, pick, 
       {pick && (
         <div className="fb-pick">
           <span>{sel.size} SELECTED</span>
-          <button className="btn sel" disabled={!sel.size} data-testid="fb-pick"
-            onClick={() => { pick.onPick([...entries, ...(results ?? [])].filter((e) => sel.has(e.path))); setSel(new Set()); }}>{pick.label}</button>
+          {[{ label: pick.label, onPick: pick.onPick, testid: pick.testid ?? 'fb-pick' }, ...(pick.more ?? [])].map((a) => (
+            <button key={a.testid} className="btn sel" disabled={!sel.size} data-testid={a.testid}
+              onClick={() => { a.onPick([...entries, ...(results ?? [])].filter((e) => sel.has(e.path))); setSel(new Set()); }}>{a.label}</button>
+          ))}
         </div>
       )}
     </div>

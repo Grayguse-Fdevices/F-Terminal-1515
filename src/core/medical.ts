@@ -15,38 +15,50 @@ export interface MedLog {
 }
 export interface MedLogSummary { id: string; type: MedLogType; title: string; createdAt: number; updatedAt: number; user: string }
 
+/** Simplified single-column templates (Beta 3). Hints are shown as short greyed examples inside the fields. */
 export const MINOR_FIELDS: MedField[] = [
-  { key: 'patient', label: 'Patient ID / name' },
-  { key: 'dtg', label: 'Date-time group' },
-  { key: 'complaint', label: 'Presenting complaint', multiline: true },
-  { key: 'hr', label: 'Heart rate (bpm)' },
-  { key: 'rr', label: 'Resp. rate (/min)' },
-  { key: 'bp', label: 'Blood pressure (mmHg)' },
-  { key: 'spo2', label: 'SpO2 (%)' },
-  { key: 'temp', label: 'Temperature (°C)' },
-  { key: 'avpu', label: 'AVPU / GCS' },
-  { key: 'assessment', label: 'Assessment', multiline: true },
-  { key: 'treatment', label: 'Treatment given', multiline: true },
-  { key: 'notes', label: 'Disposition / notes', multiline: true },
+  { key: 'patient', label: 'Patient', hint: 'Name / ID' },
+  { key: 'dtg', label: 'Time', hint: 'DTG e.g. 031415Z' },
+  { key: 'complaint', label: 'Complaint', multiline: true, hint: 'What happened / symptoms' },
+  { key: 'vitals', label: 'Vitals', hint: 'HR 88 · RR 16 · BP 120/80 · SpO2 98 · T 36.8 · AVPU A' },
+  { key: 'treatment', label: 'Treatment', multiline: true, hint: 'Given / time' },
+  { key: 'notes', label: 'Notes', multiline: true, hint: 'Assessment, disposition' },
 ];
 
 export const CASEVAC_FIELDS: MedField[] = [
-  { key: 'l1', label: 'Line 1 – Pick-up site location (grid)' },
-  { key: 'l2', label: 'Line 2 – Radio frequency, call sign & suffix' },
-  { key: 'l3', label: 'Line 3 – Patients by precedence', hint: 'A Urgent · B Urgent surgical · C Priority · D Routine · E Convenience' },
-  { key: 'l4', label: 'Line 4 – Special equipment', hint: 'A None · B Hoist · C Extraction equipment · D Ventilator' },
-  { key: 'l5', label: 'Line 5 – Patients by type', hint: 'L Litter · A Ambulatory' },
-  { key: 'l6', label: 'Line 6 – Security at pick-up site', hint: 'N No enemy · P Possible enemy · E Enemy in area · X Armed escort required' },
-  { key: 'l7', label: 'Line 7 – Method of marking', hint: 'A Panels · B Pyrotechnic · C Smoke · D None · E Other' },
-  { key: 'l8', label: 'Line 8 – Patient nationality & status' },
-  { key: 'l9', label: 'Line 9 – CBRN contamination / terrain' },
-  { key: 'age', label: 'MIST-AT – Age' },
-  { key: 'time', label: 'MIST-AT – Time of injury' },
-  { key: 'mechanism', label: 'MIST-AT – Mechanism of injury', multiline: true },
-  { key: 'injuries', label: 'MIST-AT – Injuries', multiline: true },
-  { key: 'signs', label: 'MIST-AT – Signs (vitals)', multiline: true },
-  { key: 'treatmentGiven', label: 'MIST-AT – Treatment', multiline: true },
+  { key: 'l1', label: '1 Location', hint: 'Grid e.g. 56J NP 1234 5678' },
+  { key: 'l2', label: '2 Freq / call sign', hint: 'e.g. UHF CH05 · ALPHA 1' },
+  { key: 'l3', label: '3 Precedence', hint: 'A urgent · B surg · C priority · D routine' },
+  { key: 'l4', label: '4 Equipment', hint: 'A none · B hoist · C extraction · D ventilator' },
+  { key: 'l5', label: '5 Patients', hint: 'L litter · A ambulatory' },
+  { key: 'l6', label: '6 Security', hint: 'N · P · E · X' },
+  { key: 'l7', label: '7 Marking', hint: 'A panels · B pyro · C smoke · D none' },
+  { key: 'l8', label: '8 Nationality', hint: 'e.g. AUS civ' },
+  { key: 'l9', label: '9 CBRN / terrain', hint: 'e.g. none · open field' },
+  { key: 'mechanism', label: 'M Mechanism', multiline: true, hint: 'Cause, time of injury' },
+  { key: 'injuries', label: 'I Injuries', multiline: true, hint: 'Found / suspected' },
+  { key: 'signs', label: 'S Signs', multiline: true, hint: 'Vitals, trends' },
+  { key: 'treatment', label: 'T Treatment', multiline: true, hint: 'Given / time' },
 ];
+
+/** Beta 2 logs used more fields; fold them into the simplified ones without losing anything. */
+export function migrateFields(type: MedLogType, f: Record<string, unknown>): Record<string, string> {
+  const s = (k: string) => (typeof f[k] === 'string' ? (f[k] as string).trim() : '');
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(f)) if (typeof v === 'string') out[k] = v;
+  if (type === 'minor') {
+    if (!s('vitals')) {
+      const parts = [['HR', 'hr'], ['RR', 'rr'], ['BP', 'bp'], ['SpO2', 'spo2'], ['T', 'temp'], ['AVPU', 'avpu']].filter(([, k]) => s(k)).map(([l, k]) => `${l} ${s(k)}`);
+      if (parts.length) out.vitals = parts.join(' · ');
+    }
+    if (s('assessment')) out.notes = [`Assessment: ${s('assessment')}`, s('notes')].filter(Boolean).join('\n');
+  } else {
+    if (!s('treatment') && s('treatmentGiven')) out.treatment = s('treatmentGiven');
+    const at = [s('age') && `Age: ${s('age')}`, s('time') && `Time of injury: ${s('time')}`].filter(Boolean).join(' · ');
+    if (at && !s('mechanism').startsWith(at)) out.mechanism = [at, s('mechanism')].filter(Boolean).join('\n');
+  }
+  return out;
+}
 
 export const fieldsFor = (t: MedLogType) => (t === 'minor' ? MINOR_FIELDS : CASEVAC_FIELDS);
 export const typeLabel = (t: MedLogType) => (t === 'minor' ? 'MINOR' : 'CASEVAC');
@@ -58,8 +70,9 @@ export function newLog(id: string, type: MedLogType, user: string, now: number):
 export function sanitiseLog(v: unknown): MedLog | null {
   const o = v as MedLog;
   if (!o || typeof o.id !== 'string' || !/^[a-z0-9-]{8,64}$/.test(o.id) || (o.type !== 'minor' && o.type !== 'casevac')) return null;
+  const merged = migrateFields(o.type, (o.fields ?? {}) as Record<string, unknown>);
   const fields: Record<string, string> = {};
-  for (const f of fieldsFor(o.type)) if (typeof o.fields?.[f.key] === 'string') fields[f.key] = o.fields[f.key].slice(0, 20000);
+  for (const f of fieldsFor(o.type)) if (typeof merged[f.key] === 'string') fields[f.key] = merged[f.key].slice(0, 20000);
   return {
     id: o.id, type: o.type, marking: SEC_MEDICAL, title: String(o.title ?? '').slice(0, 120),
     createdAt: Number(o.createdAt) || Date.now(), updatedAt: Number(o.updatedAt) || Date.now(), user: String(o.user ?? '').slice(0, 20), fields,

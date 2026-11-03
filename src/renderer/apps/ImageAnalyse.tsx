@@ -1,16 +1,18 @@
 /** Image Analyse: Import & edit, Import, Preview image, Preview video. Editing is non-destructive until export. */
 import { useEffect, useRef, useState } from 'react';
+import { useAnnotator } from './image/Annotator';
 import { AppFrame, type AppProps } from '../shell/AppFrame';
 import { IconCamera, IconDrive, IconFolder, IconFile } from '../components/icons';
 import { BigBoxes, SubHeader } from '../components/ui';
 import { FileBrowser } from '../components/FileBrowser';
-import { ImageViewer, VideoPlayer, imageUrlFor } from '../components/Viewers';
+import { VideoPlayer, imageUrlFor } from '../components/Viewers';
 import { api } from '../api';
 import { joinPath, pcPath, useUi } from '../store';
-import { GG, type FsEntry } from '../../core/ggpc';
+import { GG, type FsEntry, type FsRoot } from '../../core/ggpc';
 import { safeFileName } from '../../core/notes';
 
-type View = 'home' | 'import-edit' | 'import' | 'images' | 'videos' | 'edit';
+type View = 'home' | 'import' | 'images' | 'videos' | 'edit';
+export interface EditQueue { pos: number; total: number; onComplete: (blob: Blob | null, ext: string) => Promise<void>; onSaveAll: (blob: Blob | null, ext: string) => Promise<void> }
 interface Ops { rot: 0 | 90 | 180 | 270; flipH: boolean; crop: { x: number; y: number; w: number; h: number } | null; ev: number; brightness: number; contrast: number; saturation: number }
 const NO_OPS: Ops = { rot: 0, flipH: false, crop: null, ev: 0, brightness: 0, contrast: 0, saturation: 0 };
 type Fmt = 'image/jpeg' | 'image/png' | 'image/webp';
@@ -37,7 +39,7 @@ function render(src: ImageBitmap, ops: Ops, canvas: HTMLCanvasElement | Offscree
   ctx.restore();
 }
 
-function Editor({ entry, onDone }: { entry: FsEntry; onDone: () => void }) {
+function Editor({ entry, onDone, queue }: { entry: FsEntry; onDone: () => void; queue?: EditQueue }) {
   const [bmp, setBmp] = useState<ImageBitmap | null>(null);
   const [note, setNote] = useState('');
   const [err, setErr] = useState('');
@@ -77,11 +79,23 @@ function Editor({ entry, onDone }: { entry: FsEntry; onDone: () => void }) {
   };
   const rotate = (d: 90 | -90) => setOps({ ...ops, rot: (((ops.rot + d) % 360) + 360) % 360 as Ops['rot'], crop: null });
 
-  const exportImg = async () => {
-    if (!bmp) return;
+  // Reset edits when the queue moves to the next photo.
+  useEffect(() => { setOps(NO_OPS); setCropMode(false); setDrag(null); setBmp(null); setErr(''); }, [entry]);
+  const [busy, setBusy] = useState(false);
+  const renderBlob = async () => {
+    if (!bmp) return null;
     const off = new OffscreenCanvas(1, 1);
     render(bmp, ops, off);
-    const blob = await off.convertToBlob({ type: fmt, quality: quality / 100 });
+    return off.convertToBlob({ type: fmt, quality: quality / 100 });
+  };
+  const runQueue = async (fn: (b: Blob | null, ext: string) => Promise<void>) => {
+    setBusy(true);
+    try { await fn(await renderBlob(), FMT_EXT[fmt]); } catch (e) { useUi.getState().toast(`SAVE FAILED: ${String((e as Error).message ?? e)}`, 'error'); }
+    finally { setBusy(false); }
+  };
+  const exportImg = async () => {
+    const blob = await renderBlob();
+    if (!blob) return;
     const base = safeFileName(entry.name.replace(/\.[^.]+$/, ''));
     const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
     const out = joinPath(pcPath(GG.photosEdited), `${base}-edit-${stamp}.${FMT_EXT[fmt]}`);
@@ -98,7 +112,7 @@ function Editor({ entry, onDone }: { entry: FsEntry; onDone: () => void }) {
   return {
     main: (
       <div className="viewer-wrap" data-testid="img-editor">
-        <SubHeader back="IMAGE ANALYSE" onBack={onDone} title={`EDIT – ${entry.name}`} />
+        <SubHeader back="IMAGE ANALYSE" onBack={onDone} title={`${queue ? `QUEUE ${queue.pos}/${queue.total} · ` : ''}EDIT – ${entry.name}`} />
         {err ? <div className="msg-err">{err}</div> : (
           <div className="edit-stage">
             <div className="edit-canvas-wrap">
@@ -136,12 +150,40 @@ function Editor({ entry, onDone }: { entry: FsEntry; onDone: () => void }) {
             <option value="image/jpeg">JPEG</option><option value="image/png">PNG</option><option value="image/webp">WEBP</option>
           </select>
           {fmt !== 'image/png' && <label className="row">Q <input className="field" style={{ width: '6rem' }} type="number" min={40} max={100} value={quality} onChange={(e) => setQuality(Math.min(100, Math.max(40, Number(e.target.value) || 92)))} /></label>}
-          <button className="btn sel" onClick={() => void exportImg()} disabled={!bmp} data-testid="exp-save">EXPORT</button>
+          {!queue && <button className="btn sel" onClick={() => void exportImg()} disabled={!bmp} data-testid="exp-save">EXPORT</button>}
         </div>
+        {queue && (
+          <>
+            <h3>Edit queue · {queue.pos} of {queue.total}</h3>
+            <div className="queue-bar">
+              <button className="btn sel" disabled={!bmp || busy} onClick={() => void runQueue(queue.onComplete)} data-testid="q-complete">COMPLETE</button>
+              <button className="btn dark" disabled={busy} onClick={() => void runQueue(queue.onSaveAll)} data-testid="q-saveall">SAVE ALL TO LOCAL DRIVE</button>
+            </div>
+            <p className="small">COMPLETE saves this photo (with edits) to photos › edited and opens the next. SAVE ALL saves this one and the rest of the queue (unedited) to photos › edited.</p>
+          </>
+        )}
       </>
     ),
     bottom: <div>{bmp ? `SOURCE ${bmp.width}×${bmp.height}` : ''} {note && `· ${note}`} · Exports go to GRAYGUSE PC › photos › edited; the original is never changed.{cropMode && ' · CROP: drag on the image, then APPLY CROP.'}</div>,
   };
+}
+
+const isImg = (e: FsEntry) => e.kind === 'image' || e.kind === 'raw';
+const isMedia = (e: FsEntry) => isImg(e) || e.kind === 'video';
+const stampNow = () => new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+
+/** Removable media, refreshed automatically while the import page is open. */
+function useRemovable(active: boolean) {
+  const [media, setMedia] = useState<FsRoot[] | null>(null);
+  useEffect(() => {
+    if (!active) return;
+    let stop = false;
+    const poll = () => api.fs.removable().then((m) => { if (!stop) setMedia(m); }).catch(() => { if (!stop) setMedia([]); });
+    void poll();
+    const t = setInterval(poll, 3000);
+    return () => { stop = true; clearInterval(t); };
+  }, [active]);
+  return media;
 }
 
 export function ImageAnalyse({ slots }: AppProps) {
@@ -149,59 +191,112 @@ export function ImageAnalyse({ slots }: AppProps) {
   const [entry, setEntry] = useState<FsEntry | null>(null);
   const [preview, setPreview] = useState<FsEntry | null>(null);
   const [refresh, setRefresh] = useState(0);
+  const [drive, setDrive] = useState<string | null>(null);
+  const [queue, setQueue] = useState<FsEntry[]>([]);
+  const [qPos, setQPos] = useState(0);
+  const media = useRemovable(view === 'import');
+  const toast = useUi.getState().toast;
 
-  const destFor = (e: FsEntry) => (e.kind === 'video' ? GG.videos : e.kind === 'image' || e.kind === 'raw' ? GG.photos : 'downloads');
+  // Keep a valid drive selected as media come and go.
+  useEffect(() => {
+    if (!media) return;
+    if (!media.length) setDrive(null);
+    else if (!drive || !media.some((m) => m.path === drive)) setDrive(media[0].path);
+  }, [media, drive]);
+
+  const destFor = (e: FsEntry) => (e.kind === 'video' ? GG.videos : GG.photos);
   const importFiles = async (files: FsEntry[]) => {
     let ok = 0;
     for (const f of files) {
       try { await api.fs.copyInto(f.path, pcPath(destFor(f))); ok++; }
-      catch (e) { useUi.getState().toast(`IMPORT FAILED: ${f.name}`, 'error'); api.log('warn', `import ${f.name}: ${String(e)}`); }
+      catch (e) { toast(`IMPORT FAILED: ${f.name}`, 'error'); api.log('warn', `import ${f.name}: ${String(e)}`); }
     }
-    if (ok) useUi.getState().toast(`IMPORTED ${ok} FILE${ok === 1 ? '' : 'S'} TO GRAYGUSE PC`, 'info');
+    if (ok) toast(`IMPORTED ${ok} FILE${ok === 1 ? '' : 'S'} TO LOCAL DRIVE`, 'info');
     setRefresh((n) => n + 1);
+    return ok;
   };
-  const importAndEdit = async (f: FsEntry) => {
-    try {
-      const p = await api.fs.copyInto(f.path, pcPath(GG.photos));
-      setEntry({ ...f, path: p, name: p.split(/[\\/]/).pop()! });
-      setView('edit');
-    } catch (e) { useUi.getState().toast(`IMPORT FAILED: ${String(e)}`, 'error'); }
+  const editFirst = async (files: FsEntry[]) => {
+    const imgs = files.filter(isImg), others = files.filter((f) => !isImg(f));
+    if (others.length) await importFiles(others);
+    if (!imgs.length) return;
+    setQueue(imgs); setQPos(0); setView('edit');
   };
-  const isImg = (e: FsEntry) => e.kind === 'image' || e.kind === 'raw';
+  const finishQueue = (saved: number) => {
+    toast(`EDIT QUEUE DONE – ${saved} SAVED TO photos › edited`, 'info', 5000);
+    setQueue([]); setQPos(0); setView('home'); setRefresh((n) => n + 1);
+  };
+  const saveBlob = async (f: FsEntry, blob: Blob, ext: string) => {
+    const out = joinPath(pcPath(GG.photosEdited), `${safeFileName(f.name.replace(/\.[^.]+$/, ''))}-edit-${stampNow()}.${ext}`);
+    await api.fs.writeBinary(out, new Uint8Array(await blob.arrayBuffer()));
+  };
+  const queueCtl: EditQueue | undefined = view === 'edit' && queue.length ? {
+    pos: qPos + 1, total: queue.length,
+    onComplete: async (blob, ext) => {
+      if (blob) await saveBlob(queue[qPos], blob, ext);
+      if (qPos + 1 >= queue.length) finishQueue(queue.length);
+      else { toast(`SAVED ${qPos + 1}/${queue.length}`, 'info', 1500); setQPos(qPos + 1); }
+    },
+    onSaveAll: async (blob, ext) => {
+      if (blob) await saveBlob(queue[qPos], blob, ext);
+      else await api.fs.copyInto(queue[qPos].path, pcPath(GG.photosEdited));
+      for (const f of queue.slice(qPos + 1)) await api.fs.copyInto(f.path, pcPath(GG.photosEdited));
+      finishQueue(queue.length);
+    },
+  } : undefined;
   const home = () => setView('home');
 
+  if (view === 'edit' && queueCtl) {
+    return <EditorFrame slots={slots} entry={queue[qPos]} queue={queueCtl}
+      onDone={() => { toast(`EDIT QUEUE CLOSED – ${queue.length - qPos} NOT SAVED`, 'warn'); setQueue([]); setView('import'); }} />;
+  }
   if (view === 'edit' && entry) {
     return <EditorFrame slots={slots} entry={entry} onDone={() => { setEntry(null); setView('images'); setRefresh((n) => n + 1); }} />;
   }
+  if (view === 'images' && preview) {
+    return <AnnotatorFrame slots={slots} entry={preview} onBack={() => setPreview(null)} onEdit={() => { setEntry(preview); setView('edit'); }} />;
+  }
 
   let main: React.ReactNode;
+  let side: React.ReactNode = <><h3>Sources</h3><p className="small">Removable media (SD cards, USB sticks and drives) appear automatically under Import image. Imported photos go to photos, videos to videos.</p>
+    <h3>Formats</h3><p className="small">JPEG PNG WEBP GIF BMP AVIF · RAW (CR2 CR3 NEF ARW DNG ORF RAF RW2 PEF…) via embedded preview · Video MP4/H.264, WEBM.</p></>;
   if (view === 'home') {
     main = (
       <div className="main-body" data-testid="img-home">
         <h1><IconCamera />Image Analyse</h1>
-        <BigBoxes cols={4} items={[
-          { id: 'import-edit', label: 'Import & edit', icon: <IconCamera />, onClick: () => setView('import-edit') },
-          { id: 'import', label: 'Import', icon: <IconDrive />, onClick: () => setView('import') },
+        <BigBoxes cols={3} items={[
+          { id: 'import', label: 'Import image', icon: <IconDrive />, onClick: () => setView('import') },
           { id: 'images', label: 'Preview image', icon: <IconFolder />, onClick: () => { setPreview(null); setView('images'); } },
           { id: 'videos', label: 'Preview video', icon: <IconFile label="MP4" />, onClick: () => { setPreview(null); setView('videos'); } },
         ]} />
       </div>
     );
-  } else if (view === 'import' || view === 'import-edit') {
+  } else if (view === 'import') {
     main = (
-      <div className="main-body fill">
-        <SubHeader back="IMAGE ANALYSE" onBack={home} title={view === 'import' ? 'Import – select files' : 'Import & edit – choose an image'} />
-        <FileBrowser key={view} allowDrives refreshKey={refresh} filter={view === 'import' ? undefined : isImg}
-          onOpen={(e) => void importAndEdit(e)}
-          pick={view === 'import' ? { label: 'IMPORT', onPick: (f) => void importFiles(f) } : undefined} testid="fb-import" />
+      <div className="main-body fill" data-testid="img-import">
+        <SubHeader back="IMAGE ANALYSE" onBack={home} title="Import image – removable media" />
+        {media === null ? <p className="small">SEARCHING FOR REMOVABLE MEDIA…</p> : !media.length ? (
+          <div className="media-none" data-testid="no-media">NO REMOVABLE MEDIA FOUND<div className="small" style={{ fontWeight: 400, marginTop: '0.5rem' }}>Insert an SD card or USB drive – it appears here automatically.</div></div>
+        ) : (
+          <>
+            <div className="media-row">
+              {media.map((m) => (
+                <button key={m.id} className={`btn ${m.path === drive ? 'sel' : 'dark'}`} onClick={() => setDrive(m.path)} data-testid={`media-${m.label}`}>
+                  <IconDrive className="ib" />{m.label}
+                </button>
+              ))}
+            </div>
+            {drive && <FileBrowser key={drive} lockTo={drive} refreshKey={refresh} filter={isMedia} onOpen={() => {}} testid="fb-import"
+              pick={{ label: 'IMPORT TO LOCAL DRIVE', testid: 'imp-local', onPick: (f) => void importFiles(f), more: [{ label: 'EDIT FIRST', testid: 'imp-edit', onPick: (f) => void editFirst(f) }] }} />}
+          </>
+        )}
       </div>
     );
+    side = <><h3>Import</h3><p className="small">Select photos/videos, then IMPORT TO LOCAL DRIVE (photos/videos folders) or EDIT FIRST: the selected photos open one after another; COMPLETE saves each to photos › edited.</p>{side}</>;
   } else if (preview) {
     main = (
       <div className="viewer-wrap">
-        <SubHeader back={view === 'images' ? 'IMAGES' : 'VIDEOS'} onBack={() => setPreview(null)} title={preview.name}
-          right={view === 'images' ? <button className="btn sel" onClick={() => { setEntry(preview); setView('edit'); }} data-testid="img-edit">EDIT</button> : undefined} />
-        {view === 'images' ? <ImageViewer entry={preview} /> : <VideoPlayer entry={preview} />}
+        <SubHeader back="VIDEOS" onBack={() => setPreview(null)} title={preview.name} />
+        <VideoPlayer entry={preview} />
       </div>
     );
   } else {
@@ -214,15 +309,24 @@ export function ImageAnalyse({ slots }: AppProps) {
   }
 
   return (
-    <AppFrame slots={slots} title="Image Analyse" icon={<IconCamera />} main={main}
-      side={<><h3>Sources</h3><p className="small">Import reads from GRAYGUSE PC and removable drives (SD cards, USB). Imported photos go to photos, videos to videos.</p>
-        <h3>Formats</h3><p className="small">JPEG PNG WEBP GIF BMP AVIF · RAW (CR2 CR3 NEF ARW DNG ORF RAF RW2 PEF…) via embedded preview · Video MP4/H.264, WEBM.</p></>}
-      bottom={<div>Select a task above. Originals are never modified.</div>}
+    <AppFrame slots={slots} title="Image Analyse" icon={<IconCamera />} main={main} side={side}
+      bottom={<div>{view === 'import' ? 'Removable media are checked every few seconds. Originals on the card are never changed.' : 'Select a task above. Originals are never modified.'}</div>}
     />
   );
 }
 
-function EditorFrame({ slots, entry, onDone }: { slots: AppProps['slots']; entry: FsEntry; onDone: () => void }) {
-  const parts = Editor({ entry, onDone });
+function EditorFrame({ slots, entry, onDone, queue }: { slots: AppProps['slots']; entry: FsEntry; onDone: () => void; queue?: EditQueue }) {
+  const parts = Editor({ entry, onDone, queue });
   return <AppFrame slots={slots} title="Image Analyse" icon={<IconCamera />} main={parts.main} side={parts.side} bottom={parts.bottom} />;
+}
+
+function AnnotatorFrame({ slots, entry, onBack, onEdit }: { slots: AppProps['slots']; entry: FsEntry; onBack: () => void; onEdit: () => void }) {
+  const a = useAnnotator(entry);
+  const main = (
+    <div className="viewer-wrap">
+      <SubHeader back="IMAGES" onBack={onBack} title={entry.name} right={<button className="btn sel" onClick={onEdit} data-testid="img-edit">EDIT</button>} />
+      {a.main}
+    </div>
+  );
+  return <AppFrame slots={slots} title="Image Analyse" icon={<IconCamera />} main={main} side={a.side} bottom={a.bottom} />;
 }

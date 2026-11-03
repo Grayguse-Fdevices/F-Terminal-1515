@@ -219,6 +219,19 @@ function Set-Brightness([int]$level) {
   Get-Brightness
 }
 
+# Removable media: USB sticks / SD cards (DriveType Removable) and USB/SD-bus disks (USB hard drives report as Fixed).
+function Get-RemovableDrives {
+  $out = @()
+  foreach ($v in (Storage\Get-Volume -ErrorAction SilentlyContinue | Where-Object { $_.DriveLetter })) {
+    $bus = ''
+    try { $part = Storage\Get-Partition -DriveLetter $v.DriveLetter -ErrorAction Stop; $bus = [string](Storage\Get-Disk -Number $part.DiskNumber -ErrorAction Stop).BusType } catch { }
+    if ([string]$v.DriveType -eq 'Removable' -or $bus -in @('USB', 'SD', 'MMC')) {
+      $out += @{ letter = [string]$v.DriveLetter; label = [string]$v.FileSystemLabel; size = [double]$v.Size; bus = $bus }
+    }
+  }
+  ,$out
+}
+
 while ($true) {
   $line = [Console]::In.ReadLine()
   if ($null -eq $line) { break }
@@ -240,6 +253,7 @@ while ($true) {
       'wlanConnectTo' { $o = Netsh @('wlan', 'connect', "name=$([string]$req.profile)", "ssid=$([string]$req.ssid)"); @{ ok = ($LASTEXITCODE -eq 0); detail = $o.Trim() } }
       'wlanAddProfile' { Add-WlanProfile ([string]$req.xml) }
       'wlanDeleteProfile' { $o = Netsh @('wlan', 'delete', 'profile', "name=$([string]$req.profile)"); @{ ok = ($LASTEXITCODE -eq 0); detail = $o.Trim() } }
+      'drives'        { @{ drives = (Get-RemovableDrives) } }
       'ethernet'      { @{ adapters = (Get-Ethernet) } }
       'btDevices'     { @{ devices = (Get-BtDevices ([bool]$req.paired)) } }
       'btPair'        { Set-BtPairing ([string]$req.id) $true }

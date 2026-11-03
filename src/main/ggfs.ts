@@ -53,6 +53,18 @@ export class GgFs {
     return out;
   }
 
+  /**
+   * Removable media only. On Windows `winDrives` (from the helper's bus/drive-type query) decides which
+   * letters are removable; if the query failed every non-system letter is offered.
+   */
+  removableRoots(winDrives?: { letter: string; label: string }[] | null): FsRoot[] {
+    const all = this.roots().filter((r) => r.removable);
+    if (process.platform !== 'win32' || !winDrives) return all;
+    const byLetter = new Map(winDrives.map((d) => [d.letter.toUpperCase(), d.label]));
+    return all.filter((r) => r.id.startsWith('x:') || byLetter.has(r.id))
+      .map((r) => (byLetter.get(r.id) ? { ...r, label: `${r.id}: ${byLetter.get(r.id)!.toUpperCase()}` } : r));
+  }
+
   /** Resolve a UI-supplied path; throws unless it is inside an allowed root. */
   check(p: string, { write = false } = {}): string {
     if (typeof p !== 'string' || !p) throw new Error('Invalid path');

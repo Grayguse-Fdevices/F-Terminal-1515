@@ -103,14 +103,13 @@ export function Medical({ slots, active }: AppProps) {
       <div className="row"><input className="field grow" placeholder="Title (e.g. patient / incident)" value={log.title} data-testid="med-title"
         onChange={(e) => { setLog({ ...log, title: e.target.value }); setDirty(true); }} /></div>
       <div className="c-grey note-meta">CREATED {dtgZ(new Date(log.createdAt))} · {log.user}{dirty ? ' · UNSAVED' : ''}</div>
-      <div className="med-form">
+      <div className="med-form single">
         {fieldsFor(log.type).map((f) => (
-          <label key={f.key} className={`med-field${f.multiline ? ' wide' : ''}`}>
+          <label key={f.key} className="med-field">
             <span>{f.label}</span>
-            {f.hint && <small className="c-grey">{f.hint}</small>}
             {f.multiline
-              ? <textarea className="field" rows={3} value={log.fields[f.key] ?? ''} onChange={(e) => { setLog({ ...log, fields: { ...log.fields, [f.key]: e.target.value } }); setDirty(true); }} data-testid={`med-${f.key}`} />
-              : <input className="field" value={log.fields[f.key] ?? ''} onChange={(e) => { setLog({ ...log, fields: { ...log.fields, [f.key]: e.target.value } }); setDirty(true); }} data-testid={`med-${f.key}`} />}
+              ? <textarea className="field" rows={2} placeholder={f.hint} value={log.fields[f.key] ?? ''} onChange={(e) => { setLog({ ...log, fields: { ...log.fields, [f.key]: e.target.value } }); setDirty(true); }} data-testid={`med-${f.key}`} />
+              : <input className="field" placeholder={f.hint} value={log.fields[f.key] ?? ''} onChange={(e) => { setLog({ ...log, fields: { ...log.fields, [f.key]: e.target.value } }); setDirty(true); }} data-testid={`med-${f.key}`} />}
           </label>
         ))}
       </div>

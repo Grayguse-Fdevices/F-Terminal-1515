@@ -83,3 +83,38 @@ describe('shared contacts key slots', () => {
     delete process.env.GRAYGUSE_PC_DIR;
   });
 });
+
+import { migrateFields, sanitiseLog } from '../../src/core/medical';
+describe('medical log migration (Beta 2 → Beta 3 simplified forms)', () => {
+  it('folds old fields into the new ones without losing data', () => {
+    const minor = sanitiseLog({ id: 'abcdef12-0001', type: 'minor', fields: { patient: 'P1', hr: '88', bp: '120/80', avpu: 'A', assessment: 'sprain', notes: 'rest' } })!;
+    expect(minor.fields).toEqual({ patient: 'P1', vitals: 'HR 88 · BP 120/80 · AVPU A', notes: 'Assessment: sprain\nrest' });
+    const cv = sanitiseLog({ id: 'abcdef12-0002', type: 'casevac', fields: { l1: 'GR', age: '30', time: '0900', mechanism: 'fall', treatmentGiven: 'splint' } })!;
+    expect(cv.fields).toEqual({ l1: 'GR', mechanism: 'Age: 30 · Time of injury: 0900\nfall', treatment: 'splint' });
+    // migration is idempotent
+    expect(migrateFields('casevac', cv.fields).mechanism).toBe(cv.fields.mechanism);
+  });
+});
+
+import { addPoint, emptyAnn, nextLabel, removePoint, rename, sanitiseAnn, zoomAt } from '../../src/core/annotations';
+describe('image annotations', () => {
+  it('points, shift-click chains, rename, delete and sanitising', () => {
+    let a = emptyAnn('DSC1.jpg');
+    let r = addPoint(a, 10, 10, 'p1', 'l1', null); a = r.ann;
+    r = addPoint(a, 50, 10, 'p2', 'l2', 'p1'); a = r.ann;           // chain p1 → p2
+    r = addPoint(a, 50, 60, 'p3', 'l3', r.pointId); a = r.ann;      // chain continues p2 → p3
+    r = addPoint(a, 90, 90, 'p4', 'l4', null); a = r.ann;           // shift released → no line
+    expect(a.points.map((p) => p.label)).toEqual(['P1', 'P2', 'P3', 'P4']);
+    expect(a.lines.map((l) => `${l.a}-${l.b}`)).toEqual(['p1-p2', 'p2-p3']);
+    a = rename(a, 'line', 'l2', 'Ridge 120 m');
+    expect(a.lines[0].label).toBe('Ridge 120 m');
+    a = removePoint(a, 'p2');
+    expect(a.lines).toEqual([]);
+    expect(nextLabel(a)).toBe('P4'.replace('4', '5'));
+    expect(sanitiseAnn({ points: [{ id: 'x', x: 1, y: 2 }], lines: [{ id: 'l', a: 'x', b: 'missing' }] }, 'i').lines).toEqual([]);
+  });
+  it('zooms about the cursor', () => {
+    const v = zoomAt({ s: 1, tx: 0, ty: 0 }, 100, 50, 2);
+    expect(v).toEqual({ s: 2, tx: -100, ty: -50 });
+  });
+});

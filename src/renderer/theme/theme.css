@@ -397,3 +397,20 @@ input, textarea, select { font: inherit; user-select: text; }
 .img-prog .bar { height: 1.6rem; border: 0.15rem solid #777; position: relative; } .img-prog .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: #00c000; }
 .maplibregl-ctrl-top-right { top: 2.6rem; }
 .maplibregl-ctrl-bottom-left { left: 3.4rem; }
+.uav-connect { position: absolute; top: 10.5rem; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; }
+.uav-connect .btn { font-size: 2.4rem; padding: 1.2rem 3rem; }
+.med-form.single { grid-template-columns: 1fr; max-width: 80rem; }
+
+/* Image annotations */
+.ann-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #111; cursor: crosshair; touch-action: none; user-select: none; }
+.ann-content { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.ann-content img { display: block; pointer-events: none; image-rendering: auto; }
+.ann-svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.ann-text { fill: #fff; stroke: #000; stroke-width: 0.25em; paint-order: stroke; font-weight: 700; font-family: var(--gg-mono, monospace); }
+.ann-text.line { fill: #ffd400; }
+.ann-menu { position: absolute; z-index: 5; width: 250px; background: #000; color: #fff; border: 2px solid #fff; padding: 0.6rem; display: flex; flex-direction: column; gap: 0.5rem; cursor: default; }
+.ann-list { list-style: none; padding: 0; margin: 0 0 0.6rem; max-height: 14rem; overflow: auto; font-size: 0.85rem; }
+.ann-list li { padding: 0.15rem 0; border-bottom: 1px solid var(--gg-panel-line, #ccc); }
+.media-row { display: flex; flex-wrap: wrap; gap: 0.8rem; margin: 0.6rem 0; }
+.media-none { padding: 2rem; text-align: center; font-weight: 700; letter-spacing: 0.08em; border: 2px dashed currentColor; }
+.queue-bar { display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap; }

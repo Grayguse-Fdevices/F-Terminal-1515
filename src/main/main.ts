@@ -482,6 +482,13 @@ function registerIpc() {
 
   // ---- files
   ipcMain.handle('fs:roots', authed(() => ggfs.roots()));
+  ipcMain.handle('fs:removable', authed(async () => {
+    if (!netHelper) return ggfs.removableRoots();
+    try {
+      const r = await netHelper.request('drives', {}, 15000) as { drives?: { letter: string; label: string }[] };
+      return ggfs.removableRoots(Array.isArray(r?.drives) ? r.drives : []);
+    } catch (e) { log.warn(`removable drives: ${String(e)}`); return ggfs.removableRoots(null); }
+  }));
   ipcMain.handle('fs:list', authed((d: string) => ggfs.list(d)));
   ipcMain.handle('fs:readText', authed((p: string) => ggfs.readText(p)));
   ipcMain.handle('fs:writeText', authed((p: string, t: string) => ggfs.writeText(p, t)));

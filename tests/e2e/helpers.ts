@@ -52,8 +52,8 @@ export async function dismissContactsSetup(page: Page, setUp = false) {
   await expect(d).toBeHidden();
 }
 
-export async function ready(e: Env, opts: { setUpContacts?: boolean } = {}): Promise<{ app: ElectronApplication; page: Page }> {
-  const r = await launch(e);
+export async function ready(e: Env, opts: { setUpContacts?: boolean; extra?: Record<string, string> } = {}): Promise<{ app: ElectronApplication; page: Page }> {
+  const r = await launch(e, opts.extra);
   await provision(r.page);
   await signIn(r.page);
   await expect(r.page.getByTestId('landing')).toBeVisible();

@@ -210,9 +210,9 @@ test('Lookup files/articles/LLM, Medical (encrypted), Image import + edit', asyn
   // ---- Image Analyse
   await openApp(page, 'image');
   await page.getByTestId('box-import').click();
-  await page.getByTestId('fb-root').selectOption({ label: 'SDCARD' });
+  await expect(page.getByTestId('media-SDCARD')).toBeVisible();
   await page.getByTestId('tile-DSC0001.png').click();
-  await page.getByTestId('fb-pick').click();
+  await page.getByTestId('imp-local').click();
   await expect(page.getByTestId('toast').last()).toContainText('IMPORTED 1 FILE');
   expect(fs.existsSync(path.join(e.pcDir, 'photos', 'DSC0001.png'))).toBe(true);
   await activeLayer(page).getByTestId('subback').click();
