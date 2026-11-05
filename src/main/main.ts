@@ -24,6 +24,8 @@ import { resolvePaths, resourcePath } from './paths';
 import { BrowserHost } from './browser';
 import { clampStick, type TerminalMsg } from '../core/uav/protocol';
 import { UavLinkServer } from './uavlink/server';
+import { SpeechService } from './speech';
+import type { RadioLogEntry } from '../core/ipcContract';
 import { ComsKill } from './comsKill';
 import { GgFs } from './ggfs';
 import { installProtocols, registerSchemes } from './protocols';
@@ -45,6 +47,8 @@ registerSchemes();
 // Map rendering needs WebGL; only local content uses it in this build.
 // --safe-graphics: no GPU at all (for PCs whose graphics driver stops Chromium from painting).
 if (process.argv.includes('--safe-graphics')) app.disableHardwareAcceleration();
+// Test hook: a synthetic microphone/radio input (Chromium fake media devices).
+if (process.env.GRAYGUSE_FAKE_MEDIA === '1') { app.commandLine.appendSwitch('use-fake-device-for-media-stream'); app.commandLine.appendSwitch('use-fake-ui-for-media-stream'); }
 if (process.env.GRAYGUSE_SOFTWARE_GL === '1' || process.argv.includes('--safe-graphics')) {
   app.commandLine.appendSwitch('use-angle', 'swiftshader');
   app.commandLine.appendSwitch('enable-unsafe-swiftshader');
@@ -92,6 +96,9 @@ signal.on('state', (st) => win?.webContents.send('gg:signal-state', st));
 signal.on('message', (m) => win?.webContents.send('gg:signal-message', m));
 signal.on('call', (c) => win?.webContents.send('gg:signal-call', c));
 const prefs = new PrefsStore(paths.data);
+const speech = new SpeechService({ resourceDir: resourcePath('whisper'), pcRoot: () => ggfs.root, log: (m) => log.info(m) });
+/** Last radio transcripts (for the FT1515 companion app); newest last. */
+const radioLog: RadioLogEntry[] = [];
 const uavLink = new UavLinkServer({ dir: path.join(paths.data, 'uavlink'), name: 'GrayGuse F-Terminal', log: (m) => log.info(m), hostOverride: process.env.GRAYGUSE_UAV_HOST });
 uavLink.on('state', (st) => win?.webContents.send('gg:uav-state', st));
 uavLink.on('telemetry', (t) => win?.webContents.send('gg:uav-telemetry', t));
@@ -160,6 +167,18 @@ function createWindow() {
     },
   });
   browser.attachGuard(win);
+  // Radio interface PTT: Web Serial in the UI. Pick the saved port, else the usual USB-serial chips
+  // (Digirig = CP210x; also CH340, FTDI, Prolific), else the first port.
+  win.webContents.session.on('select-serial-port', (event, ports, _wc, callback) => {
+    event.preventDefault();
+    const hint = settings.radioSerialHint;
+    const pick = ports.find((p) => hint && (p.portName === hint || p.displayName === hint))
+      ?? ports.find((p) => ['10c4', '1a86', '0403', '067b'].includes(String(p.vendorId ?? '').toLowerCase()))
+      ?? ports[0];
+    log.info(`radio serial: ${ports.length} port(s); using ${pick ? `${pick.portName} ${pick.displayName ?? ''}` : 'none'}`);
+    callback(pick?.portId ?? '');
+  });
+  win.webContents.session.setDevicePermissionHandler((d) => d.deviceType === 'serial' && d.origin.startsWith('ggapp://'));
   win.setMenu(null);
   // Show as soon as the UI has painted; if that never happens (GPU/driver trouble, a stuck renderer),
   // show the window anyway after 8 s so GrayGuse can never run invisibly.
@@ -523,6 +542,22 @@ function registerIpc() {
   ipcMain.handle('signal:elect', authed((c: Array<{ id: string; name: string; group: boolean }>) => signal.setElected(Array.isArray(c) ? c : [])));
   ipcMain.handle('signal:send', authed((c: string, t: string) => signal.send(String(c), String(t).slice(0, 4000))));
   ipcMain.handle('signal:history', authed((c: string) => signal.history(String(c))));
+  // ---- radio interface (USB audio + serial PTT) and built-in transcription
+  ipcMain.handle('radio:speechStatus', authed(() => speech.status()));
+  ipcMain.handle('radio:transcribe', authed(async (pcm: Int16Array) => {
+    if (!(pcm instanceof Int16Array) || pcm.length > 16000 * 120) throw new Error('INVALID AUDIO');
+    return speech.transcribe(pcm);
+  }));
+  ipcMain.handle('radio:downloadModel', authed(async () => {
+    if (comsKill.killed) throw new Error('COMS KILLED (F3)');
+    return speech.download((u) => net.fetch(u), (pct) => win?.webContents.send('gg:speech-progress', pct));
+  }));
+  ipcMain.handle('radio:logAdd', authed((e: RadioLogEntry) => {
+    const entry: RadioLogEntry = { at: Number(e.at) || Date.now(), dir: e.dir === 'TX' ? 'TX' : 'RX', band: String(e.band ?? '').slice(0, 8), channel: String(e.channel ?? '').slice(0, 40), text: String(e.text ?? '').slice(0, 2000), seconds: Math.max(0, Math.min(600, Number(e.seconds) || 0)) };
+    radioLog.push(entry); if (radioLog.length > 100) radioLog.shift();
+    log.info(`radio ${entry.dir} ${entry.band} ${entry.channel}: ${entry.seconds.toFixed(1)} s transcribed`);
+  }));
+  ipcMain.handle('radio:log', authed(() => radioLog.slice()));
   ipcMain.handle('uav:state', authed(() => uavLink.state()));
   ipcMain.handle('uav:start', authed(async () => {
     if (comsKill.killed) throw new Error('COMS KILLED (F3)');

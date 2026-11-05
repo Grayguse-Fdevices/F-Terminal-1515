@@ -71,6 +71,16 @@ const api: GrayGuseApi = {
     isolation: () => inv('net:isolation'),
     isolationSetup: () => inv('net:isolationSetup'),
   },
+  speech: {
+    status: () => inv('radio:speechStatus'),
+    transcribe: (pcm) => inv('radio:transcribe', pcm),
+    downloadModel: () => inv('radio:downloadModel'),
+    onProgress: (cb) => on('gg:speech-progress', cb),
+  },
+  radioLog: {
+    add: (e) => inv('radio:logAdd', e),
+    list: () => inv('radio:log'),
+  },
   uav: {
     state: () => inv('uav:state'),
     start: () => inv('uav:start'),

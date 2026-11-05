@@ -85,6 +85,10 @@
       {
         "from": "tools/nsw-imagery/nsw-areas.json",
         "to": "nsw-areas.json"
+      },
+      {
+        "from": "resources/whisper",
+        "to": "whisper"
       }
     ],
     "afterPack": "./scripts/after-pack.mjs",

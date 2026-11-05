@@ -26,12 +26,14 @@ import { useEthernetPage } from './coms/EthernetPage';
 import { useBluetoothPage } from './coms/BluetoothPage';
 import { useCellularPage } from './coms/CellularPage';
 import { useSignalPage } from './coms/SignalPage';
+import { RadioInterfacePanel, useRadioIo } from './coms/RadioInterface';
+import { radioUsb } from '../radioUsb';
 
 type View = 'select' | 'radio' | 'wlan' | 'cellular' | 'ethernet' | 'bluetooth' | 'signal';
 const CONNS: Array<[View, string]> = [['select', 'Radio UHF/VHF/HF'], ['wlan', 'WLAN'], ['cellular', 'Cellular'], ['ethernet', 'Ethernet'], ['bluetooth', 'Bluetooth'], ['signal', 'Signal messaging']];
 const p2 = (n: number) => String(n).padStart(2, '0');
 
-interface Line { id: number; at: number; channel: string; kind: 'voice-text' | 'morse' | 'translation' | 'tx'; text: string; simulated: boolean }
+interface Line { id: number; at: number; channel: string; kind: 'voice-text' | 'morse' | 'translation' | 'tx' | 'rx-voice' | 'tx-voice'; text: string; simulated: boolean }
 let lineId = 1;
 
 /** Morse sidetone playback (Coms may use normal speaker output). Returns a stop function. */
@@ -66,6 +68,15 @@ export function Coms({ slots, active }: AppProps) {
   const [hf, setHf] = useState(8291);
   const [hfMode, setHfMode] = useState<HfMode>('USB');
   const [lines, setLines] = useState<Line[]>([]);
+  const io = useRadioIo();
+  // USB radio: every received / transmitted clip becomes a transcript line (and goes to the FT1515 overview).
+  useEffect(() => radioUsb.onClip((c) => {
+    const sel = useUi.getState().coms;
+    const channel = sel?.label ?? 'RADIO';
+    const text = c.error ? `[${c.error}]` : c.text || '[no speech recognised]';
+    setLines((l) => [...l, { id: lineId++, at: c.at, channel, kind: c.dir === 'RX' ? 'rx-voice' : 'tx-voice', text: `${c.dir} ${c.seconds.toFixed(1)} s: ${text}`, simulated: false }]);
+    void api.radioLog.add({ at: c.at, dir: c.dir, band: sel?.band ?? '', channel, text: c.error ? '' : c.text, seconds: c.seconds }).catch(() => {});
+  }), []);
   const [noteFile, setNoteFile] = useState<string | null>(null);
   const [morseText, setMorseText] = useState('');
   const [wpm, setWpm] = useState(15);
@@ -201,7 +212,7 @@ export function Coms({ slots, active }: AppProps) {
     const blocked = cur?.noVoice ? 'NO VOICE / DATA ONLY ON THIS CHANNEL' : killed ? 'COMS KILLED (F3)' : null;
     return (
       <div className="main-body coms" data-testid="coms-radio">
-        <SubHeader back="RADIO TYPE" onBack={() => setView('select')} title={<>Coms – {band} <span className="tag amber">SIMULATED – NO TX</span></>} />
+        <SubHeader back="RADIO TYPE" onBack={() => setView('select')} title={<>Coms – {band} {io.running ? <span className="tag green" data-testid="radio-live">USB RADIO – LIVE</span> : <span className="tag amber">SIMULATED – NO TX</span>}</>} />
         <div className="coms-tuner">
           {t.field}
           {band === 'HF' && (
@@ -241,10 +252,10 @@ export function Coms({ slots, active }: AppProps) {
           {noteFile && <button className="btn" onClick={() => void exportNote(true)} data-testid="update-note">UPDATE</button>}
         </div>
         <div className="transcript" ref={txBox} data-testid="transcript">
-          {!lines.length && <span className="c-grey">No receiver in the beta. Morse you transmit is looped back here (simulated).</span>}
+          {!lines.length && <span className="c-grey">{io.running ? 'Listening on the USB radio. Transmissions and their transcriptions appear here.' : 'Simulated radio: Morse you transmit is looped back here. Connect a USB radio interface (right panel) for live audio and transcription.'}</span>}
           {lines.map((x) => (
             <div key={x.id} className={`tl ${x.kind}`}>
-              {x.kind === 'translation' ? <>= {x.text}</> : <><span className="c-grey">{fmtHhmmUtc(new Date(x.at))}Z {x.channel}{x.kind === 'tx' ? '' : x.simulated ? ' [SIM RX]' : ' RX'}</span> {x.text}</>}
+              {x.kind === 'translation' ? <>= {x.text}</> : <><span className="c-grey">{fmtHhmmUtc(new Date(x.at))}Z {x.channel}{x.kind === 'tx' || x.kind === 'rx-voice' || x.kind === 'tx-voice' ? '' : x.simulated ? ' [SIM RX]' : ' RX'}</span> {x.text}</>}
             </div>
           ))}
         </div>
@@ -268,7 +279,7 @@ export function Coms({ slots, active }: AppProps) {
   };
 
   const bottomHelp = () => {
-    if (view !== 'radio') return <div><b>F4</b> push to talk · <b>F3</b> isolate PC (all connections) · Radios are <span className="c-red">SIMULATED</span>.</div>;
+    if (view !== 'radio') return <div><b>F4</b> push to talk · <b>F3</b> isolate PC (all connections) · Radios are <span className="c-red">SIMULATED</span> unless a USB radio interface is connected (Radio › right panel).</div>;
     const help = band === 'UHF'
       ? { enter: 'Channel number 1–80 (type "5" or "CH5", or use ▲▼).', unit: 'Channel → frequency in MHz (476.4250–477.4125).', emerg: 'CH05 (Emergency repeater output), CH35 (Emergency repeater input)' }
       : band === 'VHF'
@@ -301,7 +312,7 @@ export function Coms({ slots, active }: AppProps) {
             <button key={id} className={`btn dark${(id === 'select' && (view === 'select' || view === 'radio')) || view === id ? ' sel' : ''}`} onClick={() => setView(id)} data-testid={`conn-${id}`}>{label}</button>
           ))}
         </div>
-        {view === 'radio' && <><h3>{band} channels</h3><div className="chan-list" data-testid="chan-list">{channelList()}</div></>}
+        {view === 'radio' && <><RadioInterfacePanel /><h3>{band} channels</h3><div className="chan-list" data-testid="chan-list">{channelList()}</div></>}
         {page?.side}
       </>}
       bottom={page ? page.bottom : bottomHelp()}

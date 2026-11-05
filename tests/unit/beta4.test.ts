@@ -73,3 +73,27 @@ describe('UAV keyboard controls', () => {
     s = releaseAll(s); expect(describeCtl(s)).toBe('HOVER');
   });
 });
+
+import { initialSquelch, squelchRms, squelchStep, toPcm16k } from '../../src/core/radio/squelch';
+import { wavFile } from '../../src/main/speech';
+describe('radio receive detector', () => {
+  it('opens after 150 ms above squelch, closes after 900 ms quiet, drops short clips', () => {
+    const th = squelchRms(12);
+    let s = initialSquelch(); let ev;
+    [s, ev] = squelchStep(s, 0.5, th, 0); expect(ev).toBeNull();
+    [s, ev] = squelchStep(s, 0.5, th, 160); expect(ev).toEqual({ type: 'open', at: 0 });
+    [s, ev] = squelchStep(s, 0.5, th, 2000); expect(ev).toBeNull();
+    [s, ev] = squelchStep(s, 0.0001, th, 2100); expect(ev).toBeNull();
+    [s, ev] = squelchStep(s, 0.0001, th, 3001); expect(ev).toEqual({ type: 'close', at: 3001, durationMs: 2100, keep: true });
+    [s] = squelchStep(s, 0.5, th, 5000); [s, ev] = squelchStep(s, 0.5, th, 5200); expect(ev?.type).toBe('open');
+    [s] = squelchStep(s, 0, th, 5300); [s, ev] = squelchStep(s, 0, th, 6300); expect(ev).toMatchObject({ type: 'close', keep: false });
+    expect(squelchRms(1)).toBeCloseTo(0.002); expect(squelchRms(100)).toBeCloseTo(0.2);
+  });
+  it('resamples to 16 kHz PCM and writes a valid WAV header', () => {
+    const f = new Float32Array(48000).map((_, i) => Math.sin(i / 10));
+    const p = toPcm16k(f, 48000);
+    expect(p.length).toBe(16000);
+    const w = wavFile(p, 16000);
+    expect(w.subarray(0, 4).toString()).toBe('RIFF'); expect(w.readUInt32LE(24)).toBe(16000); expect(w.length).toBe(44 + 32000);
+  });
+});

@@ -471,3 +471,12 @@ input, textarea, select { font: inherit; user-select: text; }
 .uav-key-note { flex-basis: 100%; opacity: 0.75; }
 .uav-key-note.on { color: var(--gg-red); opacity: 1; }
 .row.wrap { flex-wrap: wrap; gap: 0.5rem; }
+
+/* USB radio interface (Beta 4) */
+.radio-io .rio-field { display: flex; flex-direction: column; gap: 0.2rem; margin-top: 0.5rem; font-size: 1.1rem; font-weight: 700; }
+.rio-meter { height: 0.8rem; border: 1px solid currentColor; margin: 0.6rem 0 0.3rem; }
+.rio-meter span { display: block; height: 100%; background: #888; transition: width 0.08s linear; }
+.rio-meter span.rx { background: #00c000; } .rio-meter span.tx { background: var(--gg-red); }
+.tag.green { background: #000; color: #0f0; border: 1px solid #0f0; }
+.tl.rx-voice { color: #00a000; } .tl.tx-voice { color: var(--gg-red); }
+.c-green { color: #00a000; font-weight: 700; }

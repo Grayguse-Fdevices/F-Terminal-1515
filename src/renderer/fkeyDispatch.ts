@@ -3,6 +3,7 @@ import { FKeyController, QUIET_ALLOWED, SIGNED_OUT_ALLOWED, type FKeyAction } fr
 import { PttMachine, type PttState } from '../core/ptt';
 import type { UserKeyAction } from '../core/userKeys';
 import { api } from './api';
+import { radioUsb } from './radioUsb';
 import { useUi } from './store';
 import { applyScheme } from './scheme';
 import { holdTone, playTone, setTonesMuted } from './tones';
@@ -17,7 +18,7 @@ let headphonesTimer: ReturnType<typeof setTimeout> | null = null;
 /** PTT: press → WAIT 500 ms → ACTIVE; release → 300 ms tail → idle. Radio keyed for the whole cycle. */
 export const ptt = new PttMachine(
   (s: PttState) => useUi.getState().set({ ptt: s }),
-  (keyed) => { void api.radio.ptt(keyed); },
+  (keyed) => { void api.radio.ptt(keyed); void radioUsb.key(keyed); },
 );
 
 export async function setNight(on: boolean) {
@@ -80,7 +81,7 @@ function runUserKey(slot: 1 | 2 | 3, a: UserKeyAction) {
 export async function toggleComsKill() {
   const ui = useUi.getState();
   const killed = !ui.comsKilled;
-  if (killed) { ptt.abort(); }
+  if (killed) { ptt.abort(); void radioUsb.stop(); }
   ui.set({ comsKilled: killed });
   playTone('alert');
   try {
@@ -116,6 +117,7 @@ export const controller = new FKeyController((a) => { void onAction(a); });
 export async function signOut(fromZeroise = false) {
   controller.releaseAll();
   ptt.abort();
+  void radioUsb.stop();
   await api.auth.signOut();
   api.log('warn', fromZeroise ? 'zeroise confirmed (beta: sign-out only, no data deleted)' : 'signed out');
   useUi.getState().resetSession();

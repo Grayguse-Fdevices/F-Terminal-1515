@@ -14,9 +14,12 @@ import type { BtDevice, EthernetAdapter, WlanNetwork } from './net';
 import type { Result, WlanStatus } from '../hal/network';
 import type { KdeEvent, KdeState } from '../main/kdeconnect/service';
 import type { UavLinkState } from '../main/uavlink/server';
+import type { SpeechStatus } from '../main/speech';
 import type { Telemetry, TerminalMsg } from './uav/protocol';
 import type { SignalCall, SignalChat, SignalMessage, SignalState } from '../main/signal/service';
-export type { UavLinkState };
+export type { UavLinkState, SpeechStatus };
+/** One radio transmission with its transcription. */
+export interface RadioLogEntry { at: number; dir: 'RX' | 'TX'; band: string; channel: string; text: string; seconds: number }
 export type { Result, WlanStatus, KdeEvent, KdeState, SignalCall, SignalChat, SignalMessage, SignalState };
 
 export interface SysInfo {
@@ -114,6 +117,16 @@ export interface GrayGuseApi {
     btPair(id: string, pair: boolean): Promise<Result>;
     isolation(): Promise<{ supported: boolean; installed: boolean }>;
     isolationSetup(): Promise<Result>;
+  };
+  speech: {
+    status(): Promise<SpeechStatus>;
+    transcribe(pcm16k: Int16Array): Promise<string>;
+    downloadModel(): Promise<string>;
+    onProgress(cb: (pct: number) => void): () => void;
+  };
+  radioLog: {
+    add(e: RadioLogEntry): Promise<void>;
+    list(): Promise<RadioLogEntry[]>;
   };
   uav: {
     state(): Promise<UavLinkState>;
