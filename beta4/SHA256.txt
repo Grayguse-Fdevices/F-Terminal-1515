@@ -1,0 +1,2 @@
+1dcc8163292706e4a5f52af7b2145cad306fb5c9991f119d4dd7b5b9e770fa1e  GrayGuse-F-TERMINAL-0.4.0-beta.4-Setup-x64.exe
+d5738afbbd1c8270ae4ecad6b924a9b6fbaa7c7a00e5027e16a9f45667b54c56  GrayGuse-Imagery-Downloader-0.4.0-beta.4-x64.exe
