@@ -6,6 +6,7 @@ import { Boot, Corrupt, Provision, SignIn } from './screens/RedScreens';
 import { Shell } from './shell/Shell';
 import { Overlays, QuietBlackout } from './shell/Overlays';
 import { BatteryGuard } from './shell/BatteryGuard';
+import { radioUsb } from './radioUsb';
 
 const BOOT_MS = 1800;
 
@@ -38,6 +39,19 @@ export function App() {
     const ui = useUi.getState();
     if (ui.screen === 'shell') ui.toast(`SIGNAL APP CALL: ${c.fromName || c.from || 'UNKNOWN'}`, 'msg', 12000);
   }), []);
+  // Facts only the UI knows, for the FT1515 overview on paired phones (coms selection, battery).
+  useEffect(() => {
+    const t = setInterval(() => {
+      const ui = useUi.getState();
+      if (ui.screen !== 'shell') return;
+      const io = radioUsb.status;
+      void api.companion.ui({
+        battery: ui.battery ? { percent: ui.battery.level * 100, charging: ui.battery.charging } : null,
+        coms: ui.coms ? { band: ui.coms.band, channel: ui.coms.label, radio: ui.settings.radioIface, live: io.running, ptt: ui.ptt } : null,
+      }).catch(() => {});
+    }, 2000);
+    return () => clearInterval(t);
+  }, []);
   // Phone link notices anywhere in GrayGuse (incoming call, pairing request).
   useEffect(() => api.kde.onEvent((e) => {
     const ui = useUi.getState();

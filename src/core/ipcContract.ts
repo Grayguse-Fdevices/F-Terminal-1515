@@ -15,9 +15,11 @@ import type { Result, WlanStatus } from '../hal/network';
 import type { KdeEvent, KdeState } from '../main/kdeconnect/service';
 import type { UavLinkState } from '../main/uavlink/server';
 import type { SpeechStatus } from '../main/speech';
+import type { CompanionState } from '../main/companion/server';
+import type { Overview } from './companion/protocol';
 import type { Telemetry, TerminalMsg } from './uav/protocol';
 import type { SignalCall, SignalChat, SignalMessage, SignalState } from '../main/signal/service';
-export type { UavLinkState, SpeechStatus };
+export type { UavLinkState, SpeechStatus, CompanionState };
 /** One radio transmission with its transcription. */
 export interface RadioLogEntry { at: number; dir: 'RX' | 'TX'; band: string; channel: string; text: string; seconds: number }
 export type { Result, WlanStatus, KdeEvent, KdeState, SignalCall, SignalChat, SignalMessage, SignalState };
@@ -117,6 +119,16 @@ export interface GrayGuseApi {
     btPair(id: string, pair: boolean): Promise<Result>;
     isolation(): Promise<{ supported: boolean; installed: boolean }>;
     isolationSetup(): Promise<Result>;
+  };
+  companion: {
+    state(): Promise<CompanionState>;
+    /** New one-time pairing code (QR SVG) for GrayGuse Lite / FT1515. */
+    pair(): Promise<{ state: CompanionState; qr: string }>;
+    remove(deviceId: string): Promise<void>;
+    /** UI-side facts for the FT1515 overview (coms selection, battery). */
+    ui(p: Partial<Overview>): Promise<void>;
+    onState(cb: (s: CompanionState) => void): () => void;
+    onMedicalChanged(cb: () => void): () => void;
   };
   speech: {
     status(): Promise<SpeechStatus>;

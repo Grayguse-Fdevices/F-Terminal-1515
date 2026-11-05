@@ -480,3 +480,6 @@ input, textarea, select { font: inherit; user-select: text; }
 .tag.green { background: #000; color: #0f0; border: 1px solid #0f0; }
 .tl.rx-voice { color: #00a000; } .tl.tx-voice { color: var(--gg-red); }
 .c-green { color: #00a000; font-weight: 700; }
+.comp-pair { display: flex; gap: 1.5rem; align-items: flex-start; margin: 1rem 0; }
+.comp-pair code { display: block; word-break: break-all; max-width: 50rem; opacity: 0.6; }
+.kv.wide { width: 100%; } .kv.wide th { text-align: left; }

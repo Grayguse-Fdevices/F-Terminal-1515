@@ -25,6 +25,10 @@ import { BrowserHost } from './browser';
 import { clampStick, type TerminalMsg } from '../core/uav/protocol';
 import { UavLinkServer } from './uavlink/server';
 import { SpeechService } from './speech';
+import { CompanionServer } from './companion/server';
+import type { KdeEvent } from './kdeconnect/service';
+import type { Overview, OverviewMessage } from '../core/companion/protocol';
+import { GG } from '../core/ggpc';
 import type { RadioLogEntry } from '../core/ipcContract';
 import { ComsKill } from './comsKill';
 import { GgFs } from './ggfs';
@@ -94,11 +98,45 @@ kde.on('event', (ev) => win?.webContents.send('gg:kde-event', ev));
 const signal = new SignalService(path.join(paths.data, 'signal-cli'), () => findSignalCli(ggfs.root), (m) => log.info(m));
 signal.on('state', (st) => win?.webContents.send('gg:signal-state', st));
 signal.on('message', (m) => win?.webContents.send('gg:signal-message', m));
-signal.on('call', (c) => win?.webContents.send('gg:signal-call', c));
+signal.on('call', (c) => { pushMsg('SIGNAL APP CALL', c.fromName || c.from, ''); win?.webContents.send('gg:signal-call', c); });
+signal.on('message', (m) => { if (!m.outgoing) pushMsg('SIGNAL APP MSG', m.fromName || m.from, m.text); });
+kde.on('event', (ev: KdeEvent) => {
+  if (ev.kind === 'call' && ev.event === 'ringing' && !ev.cancelled) pushMsg('INCOMING CALL CELL', ev.contact || ev.number, '');
+  if (ev.kind === 'sms') for (const m of ev.messages.filter((x) => x.incoming && x.date > Date.now() - 120_000).slice(-3)) pushMsg('CELLULAR MSG', m.address, m.body);
+});
 const prefs = new PrefsStore(paths.data);
 const speech = new SpeechService({ resourceDir: resourcePath('whisper'), pcRoot: () => ggfs.root, log: (m) => log.info(m) });
 /** Last radio transcripts (for the FT1515 companion app); newest last. */
 const radioLog: RadioLogEntry[] = [];
+/** Companion apps (GrayGuse Lite / FT1515): live overview + medical sync. */
+const recentMsgs: OverviewMessage[] = [];
+const pushMsg = (kind: OverviewMessage['kind'], from: string, preview: string) => { recentMsgs.push({ at: Date.now(), kind, from: from.slice(0, 60), preview: preview.slice(0, 140) }); if (recentMsgs.length > 20) recentMsgs.shift(); };
+let uiOverview: Partial<Overview> = {};
+function weatherSummary(): Overview['weather'] {
+  try {
+    const w = JSON.parse(fs.readFileSync(path.join(ggfs.root, 'NAV', 'weather-cache.json'), 'utf8')) as { fetchedAt: number; lat: number; lon: number; data?: { current?: Record<string, number> } };
+    const c = w.data?.current ?? {};
+    return { source: Date.now() - w.fetchedAt < 30 * 60_000 ? 'live' : 'cache', fetchedAt: w.fetchedAt, lat: w.lat, lon: w.lon, tempC: c.temperature_2m ?? null, windKmh: c.wind_speed_10m ?? null, windDir: c.wind_direction_10m ?? null, gustKmh: c.wind_gusts_10m ?? null, pressureHpa: c.pressure_msl ?? null, humidity: c.relative_humidity_2m ?? null, code: c.weather_code ?? null };
+  } catch { return null; }
+}
+const companion = new CompanionServer({
+  dir: path.join(paths.data, 'companion'), name: 'GrayGuse F-Terminal', log: (m) => log.info(m), hostOverride: process.env.GRAYGUSE_UAV_HOST,
+  hooks: {
+    verifyUser: async (u, p) => { const r = await users.verify(u, p); return r.result === 'ok' ? { ok: true, userNumber: r.user.number } : { ok: false, error: r.result === 'user-not-found' ? 'USER NOT FOUND' : 'INCORRECT PASSWORD' }; },
+    vaultRecord: (n) => users.vaultRecord(n),
+    medList: (o) => medical.envelopes(o),
+    medGet: async (o, id) => { const env = await medical.readEnvelope(o, id); if (!env) return null; const st = await fs.promises.stat(path.join(ggfs.pc(GG.medLogs), `${id}.gglog`)); return { env, mtime: Math.round(st.mtimeMs) }; },
+    medPut: (o, id, env, mtime) => medical.writeEnvelope(o, id, env, mtime),
+    overview: (): Overview => ({
+      at: Date.now(), terminal: 'GrayGuse F-Terminal', signedIn: !!currentSession, comsKilled: comsKill.killed,
+      battery: uiOverview.battery ?? null, gps: null, weather: weatherSummary(), coms: uiOverview.coms ?? null,
+      transcripts: radioLog.slice(-10), messages: recentMsgs.slice(-10),
+      uav: { connected: uavLink.state().connected, aircraft: uavLink.state().aircraft?.model ?? null },
+    }),
+  },
+});
+companion.on('state', (st) => win?.webContents.send('gg:companion-state', st));
+companion.on('medical-changed', () => win?.webContents.send('gg:medical-changed'));
 const uavLink = new UavLinkServer({ dir: path.join(paths.data, 'uavlink'), name: 'GrayGuse F-Terminal', log: (m) => log.info(m), hostOverride: process.env.GRAYGUSE_UAV_HOST });
 uavLink.on('state', (st) => win?.webContents.send('gg:uav-state', st));
 uavLink.on('telemetry', (t) => win?.webContents.send('gg:uav-telemetry', t));
@@ -220,6 +258,7 @@ async function setComsKilled(killed: boolean): Promise<ComsKillResult> {
     comsKill.set(true);
     const st: KillState = { isolated: false, wifiRadio: false, wifiProfile: null, bt: false, kde: kde.running, signal: signal.state().running };
     kde.stop(); signal.stop(); imageryCtl?.abort();
+    companion.stop();
     if (uavLink.state().listening) { uavLink.stop(); details.push('UAV LINK CUT – AIRCRAFT FOLLOWS ITS LINK-LOSS SETTING'); }
     await radio.disconnect(); await uav.disconnect(); await sat.disconnect();
     details.push('GRAYGUSE LINKS CUT');
@@ -255,6 +294,7 @@ async function setComsKilled(killed: boolean): Promise<ComsKillResult> {
     comsKill.set(false);
     if (st.kde) await kde.start();
     if (st.signal) void signal.start();
+    if (currentSession && companion.state().devices.length) void companion.listen();
     details.push('GRAYGUSE LINKS PERMITTED');
     killState = null;
   }
@@ -267,8 +307,9 @@ async function startUserServices() {
   if (comsKill.killed) return;
   if (settings.phoneLink) await kde.start();
   if (settings.signalOn) void signal.start();
+  if (companion.state().devices.length) void companion.listen();
 }
-function stopUserServices() { kde.stop(); signal.stop(); }
+function stopUserServices() { kde.stop(); signal.stop(); companion.dropUsers(); companion.stop(); }
 
 function registerIpc() {
   // ---- auth
@@ -558,6 +599,20 @@ function registerIpc() {
     log.info(`radio ${entry.dir} ${entry.band} ${entry.channel}: ${entry.seconds.toFixed(1)} s transcribed`);
   }));
   ipcMain.handle('radio:log', authed(() => radioLog.slice()));
+  ipcMain.handle('companion:state', authed(() => companion.state()));
+  ipcMain.handle('companion:pair', authed(async () => {
+    if (comsKill.killed) throw new Error('COMS KILLED (F3)');
+    const st = await companion.pair();
+    const qr = st.pairing ? await QRCode.toString(JSON.stringify(st.pairing), { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }) : '';
+    return { state: st, qr };
+  }));
+  ipcMain.handle('companion:remove', authed((id: string) => { companion.removeDevice(String(id)); }));
+  ipcMain.handle('companion:ui', authed((p: Partial<Overview>) => {
+    uiOverview = {
+      battery: p.battery && Number.isFinite(p.battery.percent) ? { percent: Math.round(p.battery.percent), charging: !!p.battery.charging } : null,
+      coms: p.coms ? { band: String(p.coms.band).slice(0, 8), channel: String(p.coms.channel).slice(0, 40), radio: p.coms.radio === 'usb' ? 'usb' : 'simulated', live: !!p.coms.live, ptt: String(p.coms.ptt).slice(0, 10) } : null,
+    };
+  }));
   ipcMain.handle('uav:state', authed(() => uavLink.state()));
   ipcMain.handle('uav:start', authed(async () => {
     if (comsKill.killed) throw new Error('COMS KILLED (F3)');

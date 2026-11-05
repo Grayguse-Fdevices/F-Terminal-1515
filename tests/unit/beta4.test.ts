@@ -97,3 +97,35 @@ describe('radio receive detector', () => {
     expect(w.subarray(0, 4).toString()).toBe('RIFF'); expect(w.readUInt32LE(24)).toBe(16000); expect(w.length).toBe(44 + 32000);
   });
 });
+
+import { syncPlan } from '../../src/core/companion/protocol';
+describe('companion medical sync plan', () => {
+  it('copies missing logs both ways and lets the newer copy win', () => {
+    const p = syncPlan([{ id: 'a', mtime: 1000 }, { id: 'b', mtime: 50_000 }, { id: 'c', mtime: 9000 }], [{ id: 'b', mtime: 10_000 }, { id: 'c', mtime: 20_000 }, { id: 'd', mtime: 5 }]);
+    expect(p).toEqual({ pull: ['c', 'd'], push: ['a', 'b'] });
+    expect(syncPlan([{ id: 'x', mtime: 1000 }], [{ id: 'x', mtime: 1500 }])).toEqual({ pull: [], push: [] });
+  });
+});
+
+import nodeCrypto from 'node:crypto';
+import { openEnvelope, sealEnvelope, unwrapDataKey } from '../../src/core/companion/crypto';
+describe('phone-side medical crypto matches the terminal', () => {
+  it('unwraps a terminal-style vault and round-trips envelopes the terminal can read', async () => {
+    const enc = 'test-encryption-key', salt = nodeCrypto.randomBytes(16), kdf = { salt: salt.toString('base64'), N: 1024, r: 8, p: 1 };
+    const kek = nodeCrypto.scryptSync(enc.normalize('NFKC'), salt, 32, { N: 1024, r: 8, p: 1 });
+    const dataKey = nodeCrypto.randomBytes(32), iv = nodeCrypto.randomBytes(12);
+    const c = nodeCrypto.createCipheriv('aes-256-gcm', kek, iv);
+    const wrapped = Buffer.concat([c.update(dataKey), c.final()]);
+    const vault = { kdf, iv: iv.toString('base64'), tag: c.getAuthTag().toString('base64'), wrappedKey: wrapped.toString('base64') };
+    expect(await unwrapDataKey(vault, 'wrong-key-123')).toBeNull();
+    const key = (await unwrapDataKey(vault, enc))!;
+    const env = await sealEnvelope(key, 1, 'abc12345-log', { id: 'abc12345-log', title: 'Casualty' });
+    // terminal-side decrypt (same code path as MedicalVault.decrypt)
+    const d = nodeCrypto.createDecipheriv('aes-256-gcm', dataKey, Buffer.from(env.iv, 'base64'));
+    d.setAAD(Buffer.from('gglog:abc12345-log:1')); d.setAuthTag(Buffer.from(env.tag, 'base64'));
+    expect(JSON.parse(Buffer.concat([d.update(Buffer.from(env.data, 'base64')), d.final()]).toString())).toEqual({ id: 'abc12345-log', title: 'Casualty' });
+    expect(await openEnvelope(key, 1, 'abc12345-log', env)).toEqual({ id: 'abc12345-log', title: 'Casualty' });
+    expect(await openEnvelope(key, 2, 'abc12345-log', env)).toBeNull();      // other owner
+    expect(await openEnvelope(key, 1, 'other-id-0000', env)).toBeNull();     // swapped id (AAD)
+  });
+});

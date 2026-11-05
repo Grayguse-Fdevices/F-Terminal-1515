@@ -86,6 +86,38 @@ export class MedicalVault {
     return out.sort((a, b) => b.updatedAt - a.updatedAt);
   }
 
+  // ---- Companion sync (GrayGuse Lite): encrypted envelopes are exchanged as-is; no key is needed here.
+  /** Encrypted logs belonging to one user: id + modification time. */
+  async envelopes(owner: number): Promise<Array<{ id: string; mtime: number }>> {
+    let names: string[] = [];
+    try { names = await fsp.readdir(this.dir()); } catch { return []; }
+    const out: Array<{ id: string; mtime: number }> = [];
+    for (const n of names) {
+      if (!n.endsWith('.gglog')) continue;
+      const id = n.slice(0, -6);
+      try {
+        const f = this.file(id);
+        const env = JSON.parse(await fsp.readFile(f, 'utf8')) as Envelope;
+        if (env.owner === owner) out.push({ id, mtime: Math.round((await fsp.stat(f)).mtimeMs) });
+      } catch { /* unreadable / foreign */ }
+    }
+    return out;
+  }
+  async readEnvelope(owner: number, id: string): Promise<Envelope | null> {
+    try { const env = JSON.parse(await fsp.readFile(this.file(id), 'utf8')) as Envelope; return env.owner === owner ? env : null; } catch { return null; }
+  }
+  /** Store an envelope from a companion device (only for its signed-in owner). */
+  async writeEnvelope(owner: number, id: string, env: unknown, mtime: number): Promise<void> {
+    const e = env as Envelope;
+    const ok = e && e.v === 1 && e.alg === 'AES-256-GCM' && e.owner === owner && [e.iv, e.tag, e.data].every((x) => typeof x === 'string' && x.length < 4_000_000);
+    if (!ok) throw new Error('INVALID LOG ENVELOPE');
+    const f = this.file(id);
+    try { const cur = JSON.parse(await fsp.readFile(f, 'utf8')) as Envelope; if (cur.owner !== owner) throw new Error('LOG BELONGS TO ANOTHER USER'); } catch (x) { if ((x as Error).message === 'LOG BELONGS TO ANOTHER USER') throw x; }
+    await this.fs.writeText(f, JSON.stringify({ v: 1, alg: e.alg, owner, iv: e.iv, tag: e.tag, data: e.data } satisfies Envelope));
+    const t = new Date(Math.min(Date.now(), Math.max(0, mtime || Date.now())));
+    await fsp.utimes(f, t, t);
+  }
+
   async get(id: string): Promise<MedLog | null> {
     this.need();
     try { return this.decrypt(id, JSON.parse(await fsp.readFile(this.file(id), 'utf8'))); } catch { return null; }

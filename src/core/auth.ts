@@ -195,6 +195,15 @@ export class UserStore {
     return { result: 'incorrect-password' };
   }
 
+  /**
+   * The user's wrapped data key (still encrypted with their encryption key) for a signed-in companion device.
+   * The device unwraps it locally with the encryption key; the terminal never sees that key.
+   */
+  vaultRecord(userNumber: number): UserRecord['vault'] | null {
+    const u = this.db?.users.find((x) => x.number === userNumber);
+    return u ? { kdf: { ...u.vault.kdf }, iv: u.vault.iv, tag: u.vault.tag, wrappedKey: u.vault.wrappedKey } : null;
+  }
+
   /** Returns the user's data key, or null when the encryption key is wrong. Caller must zero it after use. */
   async unlockVault(userNumber: number, encryptionKey: string): Promise<Buffer | null> {
     const u = this.db?.users.find((x) => x.number === userNumber);

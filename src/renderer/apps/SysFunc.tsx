@@ -10,6 +10,7 @@ import { ConfirmButton } from '../components/ui';
 import { useUi } from '../store';
 import { api } from '../api';
 import { setNight, toggleComsKill } from '../fkeyDispatch';
+import { CompanionDevices } from './sysfunc/Companions';
 import { applyScheme } from '../scheme';
 import { uid } from '../useJsonFile';
 import { contrastRatio, DEFAULT_SCHEME, MIN_CONTRAST, usable, type Scheme } from '../../core/colour';
@@ -18,7 +19,7 @@ import type { AdapterSummary, SysInfo } from '../../core/ipcContract';
 import type { PublicUser } from '../../core/auth';
 import { APPS } from './registry';
 
-type Section = 'system' | 'display' | 'units' | 'keys' | 'users' | 'info';
+type Section = 'system' | 'display' | 'units' | 'keys' | 'users' | 'companions' | 'info';
 const encode = (a: UserKeyAction) => (a.type === 'open-app' ? `open-app:${a.app}` : a.type);
 function decode(v: string): UserKeyAction {
   if (v.startsWith('open-app:')) return { type: 'open-app', app: v.slice(9) as never };
@@ -222,11 +223,11 @@ export function SysFunc({ slots, active }: AppProps) {
     </div>
   );
 
-  const sections: Array<[Section, string]> = [['system', 'System'], ['display', 'Colour scheme'], ['units', 'Units'], ['keys', 'F9–F11 keys'], ['users', 'Users'], ['info', 'System info']];
+  const sections: Array<[Section, string]> = [['system', 'System'], ['display', 'Colour scheme'], ['units', 'Units'], ['keys', 'F9–F11 keys'], ['users', 'Users'], ['companions', 'Companion devices'], ['info', 'System info']];
   return (
     <AppFrame
       slots={slots} title="SysFunc Admin" icon={<IconPerson />}
-      main={section === 'system' ? system : section === 'display' ? display : section === 'units' ? units : section === 'keys' ? keys : section === 'users' ? usersView : infoView}
+      main={section === 'system' ? system : section === 'display' ? display : section === 'units' ? units : section === 'keys' ? keys : section === 'users' ? usersView : section === 'companions' ? <CompanionDevices active={active} /> : infoView}
       side={<>
         <h3>Settings</h3>
         <div className="conn-list">

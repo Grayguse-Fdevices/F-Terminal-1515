@@ -71,6 +71,14 @@ const api: GrayGuseApi = {
     isolation: () => inv('net:isolation'),
     isolationSetup: () => inv('net:isolationSetup'),
   },
+  companion: {
+    state: () => inv('companion:state'),
+    pair: () => inv('companion:pair'),
+    remove: (id) => inv('companion:remove', id),
+    ui: (p) => inv('companion:ui', p),
+    onState: (cb) => on('gg:companion-state', cb),
+    onMedicalChanged: (cb) => on('gg:medical-changed', cb),
+  },
   speech: {
     status: () => inv('radio:speechStatus'),
     transcribe: (pcm) => inv('radio:transcribe', pcm),
