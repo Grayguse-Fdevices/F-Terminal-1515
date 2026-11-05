@@ -22,6 +22,8 @@ import type { ImageryInfo, ImageryProgress } from '../../core/ipcContract';
 import { addOverlays, applyImagery, buildStyle, declinationAt, discoverMapData, groundElevations, type ImageryLayerInfo, type MapData } from './mapEngine';
 import { drawGrid, type GridMode } from './maps/gridOverlay';
 import { Compass } from './maps/Compass';
+import { MapSearch } from './maps/MapSearch';
+import type { SearchHit } from '../../core/placeSearch';
 
 type View = 'home' | 'explore' | 'weather' | 'routes' | 'packs';
 const START: [number, number] = [153.0486, -28.8662]; // Casino
@@ -68,6 +70,15 @@ export function Maps({ slots, active }: AppProps) {
   const [routeFile, setRouteFile] = useState<string | null>(null);
   const [elevSrc, setElevSrc] = useState('');
   const [ctx, setCtx] = useState<Ctx | null>(null);
+  const [searchPin, setSearchPin] = useState<SearchHit | null>(null);
+  // Search result marker (a DOM marker, so it never depends on the map style being loaded).
+  useEffect(() => {
+    const m = mapRef.current; if (!m || !searchPin) return;
+    const el = document.createElement('div'); el.className = 'search-pin'; el.dataset.testid = 'search-pin';
+    el.innerHTML = `<i></i><span>${searchPin.label.replace(/[<>&]/g, '')}</span>`;
+    const mk = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([searchPin.lon, searchPin.lat]).addTo(m);
+    return () => { mk.remove(); };
+  }, [searchPin]);
   const [ctxVal, setCtxVal] = useState({ name: '', stop: '', speed: '' });
   const [wx, setWx] = useState<WeatherView | null>(null);
   const [wxErr, setWxErr] = useState('');
@@ -99,6 +110,11 @@ export function Maps({ slots, active }: AppProps) {
       setDetail(`${det}${img?.present ? ' · NSW IMAGERY' : ''}`);
       const map = new maplibregl.Map({ container: holder.current, style, center: START, zoom: 9, maxZoom: 19, attributionControl: { compact: true }, fadeDuration: 0 });
       map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+      // Keep the map's drawing size in step with its panel (route table opening/closing, window resizes),
+      // otherwise clicks would land away from the pointer until the next resize.
+      const ro = new ResizeObserver(() => { if (holder.current && holder.current.clientWidth > 0 && holder.current.clientHeight > 0) map.resize(); });
+      ro.observe(holder.current);
+      map.once('remove', () => ro.disconnect());
       map.addControl(new maplibregl.ScaleControl({ unit: useUi.getState().settings.units === 'imperial' ? 'imperial' : 'metric' }), 'bottom-left');
       let raf = 0;
       const redraw = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; if (gridCanvas.current) drawGrid(map, gridCanvas.current, gridRef.current); }); };
@@ -253,6 +269,8 @@ export function Maps({ slots, active }: AppProps) {
         <button className="btn" onClick={() => setBase(base === 'imagery' ? 'street' : 'imagery')} data-testid="base-toggle">{base === 'imagery' ? 'IMAGERY' : 'STREET'}</button>
         {base === 'imagery' && <button className={`btn${hybrid ? ' sel' : ''}`} onClick={() => setHybrid(!hybrid)} data-testid="hybrid-toggle">HYBRID</button>}
       </>}
+      <MapSearch onGo={(h) => { const m = mapRef.current; if (!m) return; setSearchPin(h); m.flyTo({ center: [h.lon, h.lat], zoom: h.kind === 'place' ? 13 : 15, duration: 1500 }); }}
+        centre={() => { const c = mapRef.current?.getCenter(); return c ? { lat: c.lat, lon: c.lng } : undefined; }} />
       <span className="map-readout" data-testid="map-readout">{mgrsOf(readout.lat, readout.lon)} · {fmtLatLon(readout.lat, readout.lon)}</span>
       <span className="grow" />
       <span className="map-detail">{view === 'explore' ? 'CLICK MAP = RECORD POI · ' : view === 'routes' ? 'RIGHT-CLICK WAYPOINT/LEG = STOP/SPEED · ' : ''}{detail}</span>

@@ -1,10 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useUi } from './store';
 import { api } from './api';
 import { installFKeys, setNight } from './fkeyDispatch';
 import { Boot, Corrupt, Provision, SignIn } from './screens/RedScreens';
 import { Shell } from './shell/Shell';
 import { Overlays, QuietBlackout } from './shell/Overlays';
+import { BatteryGuard } from './shell/BatteryGuard';
 
 const BOOT_MS = 1800;
 
@@ -27,11 +28,30 @@ export function App() {
     return () => { off(); clearTimeout(t); };
   }, []);
 
+  // Messages and calls anywhere in GrayGuse: MSG - CELLULAR MSG / INCOMING CALL CELL / SIGNAL APP MSG / SIGNAL APP CALL.
+  const smsSeen = useRef(Date.now() - 60_000);
+  useEffect(() => api.signal.onMessage((m) => {
+    const ui = useUi.getState();
+    if (ui.screen === 'shell' && !m.outgoing) ui.toast(`SIGNAL APP MSG: ${m.fromName || m.from || 'UNKNOWN'}`, 'msg', 10000);
+  }), []);
+  useEffect(() => api.signal.onCall((c) => {
+    const ui = useUi.getState();
+    if (ui.screen === 'shell') ui.toast(`SIGNAL APP CALL: ${c.fromName || c.from || 'UNKNOWN'}`, 'msg', 12000);
+  }), []);
   // Phone link notices anywhere in GrayGuse (incoming call, pairing request).
   useEffect(() => api.kde.onEvent((e) => {
     const ui = useUi.getState();
     if (ui.screen !== 'shell') return;
-    if (e.kind === 'call' && e.event === 'ringing' && !e.cancelled) ui.toast(`INCOMING CALL: ${e.contact || ''} ${e.number}`.trim(), 'warn', 10000);
+    if (e.kind === 'call' && e.event === 'ringing' && !e.cancelled) ui.toast(`INCOMING CALL CELL: ${e.contact || e.number || 'UNKNOWN'}`, 'msg', 12000);
+    if (e.kind === 'call' && e.event === 'sms' && !e.cancelled) ui.toast(`CELLULAR MSG: ${e.contact || e.number || 'UNKNOWN'}`, 'msg', 10000);
+    if (e.kind === 'sms') {
+      // The phone pushes new texts as message lists; announce incoming ones newer than anything seen.
+      const fresh = e.messages.filter((m) => m.incoming && m.date > smsSeen.current);
+      if (fresh.length) {
+        smsSeen.current = Math.max(...e.messages.map((m) => m.date), smsSeen.current);
+        for (const m of fresh.slice(-3)) ui.toast(`CELLULAR MSG: ${m.address || 'UNKNOWN'}`, 'msg', 10000);
+      }
+    }
     if (e.kind === 'pair-request') ui.toast(`PAIR REQUEST FROM ${e.name} – ACCEPT IN COMS › CELLULAR`, 'warn', 10000);
   }), []);
 
@@ -44,6 +64,7 @@ export function App() {
         {screen === 'corrupt' && <Corrupt />}
         {screen === 'shell' && <Shell />}
         <Overlays />
+        {screen !== 'boot' && <BatteryGuard />}
       </div>
       <QuietBlackout />
     </>

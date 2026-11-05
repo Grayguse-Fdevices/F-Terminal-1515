@@ -1,32 +1,39 @@
 /**
- * The terminal's built-in speaker has exactly three tones (spec): input, error, alert.
+ * The terminal's built-in speaker tones: input, error, alert and (Beta 4) message – a short rising
+ * two-note chirp used only for messages, so it is never confused with a warning.
  * Generated with Web Audio so no audio files are needed. Everything here is muted by F1 Quiet.
  *  - playTone: a short beep pattern
  *  - holdTone: the tone sustained while a button is held (released by the returned stop function)
  *  - startSiren: fast alternating siren built from the three tones (zeroise screen)
  */
-export type Tone = 'input' | 'error' | 'alert';
+export type Tone = 'input' | 'error' | 'alert' | 'message';
 let ctx: AudioContext | null = null;
 let muted = false;
 const active = new Set<() => void>();
 export const setTonesMuted = (m: boolean) => { muted = m; if (m) for (const stop of [...active]) stop(); };
 
-export const TONE_HZ: Record<Tone, number[]> = { input: [1200], error: [220], alert: [880, 660] };
+export const TONE_HZ: Record<Tone, number[]> = { input: [1200], error: [220], alert: [880, 660], message: [1568, 2093] };
 const SPEC: Record<Tone, Array<[number, number]>> = {
   input: [[1200, 0.05]],
   error: [[220, 0.35]],
   alert: [[880, 0.12], [660, 0.12], [880, 0.12]],
+  message: [[1568, 0.07], [2093, 0.11]],
 };
 const audio = () => (ctx ??= new AudioContext());
 
-export function playTone(t: Tone) {
+let lastAt = 0;
+/** Plays a tone. `soft` calls (message toasts) are skipped if another tone just played, to avoid doubles. */
+export function playTone(t: Tone, soft = false) {
   if (muted) return;
+  const now = performance.now();
+  if (soft && now - lastAt < 400) return;
+  lastAt = now;
   try {
     const c = audio();
     let at = c.currentTime;
     for (const [freq, dur] of SPEC[t]) {
       const o = c.createOscillator(); const g = c.createGain();
-      o.type = 'square'; o.frequency.value = freq; g.gain.value = 0.06;
+      o.type = t === 'message' ? 'sine' : 'square'; o.frequency.value = freq; g.gain.value = t === 'message' ? 0.12 : 0.06;
       o.connect(g).connect(c.destination);
       o.start(at); o.stop(at + dur);
       at += dur + 0.03;

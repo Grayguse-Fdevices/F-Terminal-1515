@@ -4,7 +4,9 @@ import { forward as toMgrs } from 'mgrs';
 import { fmtDms, gridLabel, gridValues, pickDegStep, pickSpacing, utmConverter } from '../../../core/grid';
 
 export type GridMode = 'gr' | 'latlon' | 'off';
-const TOP = 24, LEFT = 46;
+/** Ruler sizes: the top ruler holds labels slanted 45° so neighbouring numbers never overlap. */
+export const rulerSize = (mode: GridMode) => ({ top: mode === 'gr' ? 40 : 58, left: mode === 'gr' ? 50 : 96 });
+const LINE = 'rgba(190, 190, 190, 0.85)', LABEL = '#e6e6e6';
 
 export function drawGrid(map: maplibregl.Map, canvas: HTMLCanvasElement, mode: GridMode) {
   const el = map.getContainer();
@@ -14,10 +16,11 @@ export function drawGrid(map: maplibregl.Map, canvas: HTMLCanvasElement, mode: G
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
   if (mode === 'off' || w < 50) return;
+  const { top: TOP, left: LEFT } = rulerSize(mode);
   const b = map.getBounds();
   const xLabels: Array<[number, string]> = [], yLabels: Array<[number, string]> = [];
   ctx.lineWidth = 1;
-  ctx.strokeStyle = 'rgba(255, 220, 0, 0.75)';
+  ctx.strokeStyle = LINE;
   let corner = '';
 
   if (mode === 'gr') {
@@ -61,17 +64,20 @@ export function drawGrid(map: maplibregl.Map, canvas: HTMLCanvasElement, mode: G
   // Rulers
   ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
   ctx.fillRect(0, 0, w, TOP); ctx.fillRect(0, 0, LEFT, h);
-  ctx.fillStyle = '#ffdc00';
+  ctx.fillStyle = LABEL;
   ctx.font = `bold ${mode === 'gr' ? 13 : 11}px "GG Sans", monospace`;
   ctx.textBaseline = 'middle';
-  ctx.textAlign = 'center';
-  for (const [x, t] of xLabels) if (x > LEFT + 10 && x < w - 10) { ctx.fillText(t, x, TOP / 2); ctx.fillRect(x - 0.5, TOP - 6, 1, 6); }
-  ctx.save();
-  for (const [y, t] of yLabels) if (y > TOP + 10 && y < h - 10) {
-    ctx.fillRect(LEFT - 6, y - 0.5, 6, 1);
-    ctx.save(); ctx.translate(LEFT / 2 - 2, y); if (mode === 'latlon') ctx.rotate(-Math.PI / 2); ctx.fillText(t, 0, 0); ctx.restore();
+  // Top ruler: tick at the line, label slanted 45° up-right from it.
+  for (const [x, t] of xLabels) if (x > LEFT + 4 && x < w - 4) {
+    ctx.fillRect(x - 0.5, TOP - 6, 1, 6);
+    ctx.save(); ctx.translate(x + 2, TOP - 8); ctx.rotate(-Math.PI / 4); ctx.textAlign = 'left'; ctx.fillText(t, 0, 0); ctx.restore();
   }
-  ctx.restore();
+  // Side ruler: horizontal labels, right-aligned against the tick.
+  ctx.textAlign = 'right';
+  for (const [y, t] of yLabels) if (y > TOP + 8 && y < h - 8) {
+    ctx.fillRect(LEFT - 6, y - 0.5, 6, 1);
+    ctx.fillText(t, LEFT - 8, y);
+  }
   ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
   ctx.fillRect(LEFT, TOP, Math.min(w - LEFT, 8 + corner.length * 8), 20);
   ctx.fillStyle = '#ffffff'; ctx.textAlign = 'left'; ctx.font = 'bold 12px "GG Sans", monospace';

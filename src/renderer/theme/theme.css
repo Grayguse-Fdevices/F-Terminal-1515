@@ -440,3 +440,19 @@ input, textarea, select { font: inherit; user-select: text; }
 .br-list li { display: flex; justify-content: space-between; align-items: center; gap: 0.4rem; padding: 0.15rem 0; border-bottom: 1px solid var(--gg-panel-line, #ccc); font-size: 0.85rem; }
 .br-list li.sel { font-weight: 700; }
 .br-list .linkish { background: none; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+
+/* Map search (Beta 4) */
+.map-search { position: relative; display: inline-flex; }
+.map-search .field { width: 22rem; }
+.map-search-hits { position: absolute; top: 100%; left: 0; z-index: 30; list-style: none; margin: 0; padding: 0; width: 30rem; background: #000; border: 0.15rem solid #fff; }
+.map-search-hits button { display: flex; justify-content: space-between; gap: 1rem; width: 100%; background: none; border: 0; border-bottom: 1px solid #444; color: #fff; font: inherit; padding: 0.4rem 0.6rem; cursor: pointer; text-align: left; }
+.map-search-hits button:hover { background: #e00; }
+.map-search-hits span { color: #bbb; font-size: 0.85em; }
+.search-pin { position: relative; width: 0; height: 0; }
+.search-pin i { position: absolute; left: -11px; top: -30px; width: 22px; height: 22px; background: #e00; border: 3px solid #fff; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); }
+.search-pin span { position: absolute; left: 16px; top: -34px; white-space: nowrap; background: #000; color: #fff; font-weight: 700; padding: 0.1rem 0.5rem; font-size: 1rem; border: 1px solid #fff; }
+.map-holder .maplibregl-ctrl-top-right { top: 44px; }
+.battery-crit { z-index: 80; }
+.batt-count { font-size: 9rem; font-weight: 900; text-align: center; color: var(--gg-red); line-height: 1; margin: 1rem 0; }
+.br-disclaimer { color: #e00; font-weight: 900; font-size: 1.6rem; letter-spacing: 0.06em; animation: gg-flash-red 0.9s steps(1) infinite; }
+.br-start-search { width: min(60rem, 80%); font-size: 1.6rem; margin-top: 1rem; }

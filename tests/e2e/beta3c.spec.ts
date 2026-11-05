@@ -63,13 +63,15 @@ test('Maps: GR grid + rulers, compass, click = POI, route stops/leg speed via ri
   await activeLayer(page).getByTestId('subback').filter({ visible: true }).click();
   await page.getByTestId('box-routes').click();
   await page.getByTestId('route-new').click();
-  const pts = [[0.25, 0.2], [0.55, 0.3], [0.75, 0.45]].map(([fx, fy]) => [box.x + box.width * fx, box.y + box.height * fy]);
+  // Measure the map on this screen (the Routes toolbar differs from Explore's).
+  const rb = (await map.boundingBox())!;
+  const pts = [[0.25, 0.3], [0.55, 0.4], [0.75, 0.55]].map(([fx, fy]) => [rb.x + rb.width * fx, rb.y + rb.height * fy]);
   for (const [x, y] of pts) await page.mouse.click(x, y);
   await expect(page.getByTestId('route-row')).toHaveCount(3);
   await page.getByTestId('mode-route').click(); // stop adding
   let mb = (await map.boundingBox())!; // map shrinks when the table opens – recompute positions
   // MapLibre keeps the centre and zoom when the container shrinks, so points shift by the change in centre position.
-  const scale = (p: number[]) => [p[0] - (box.x + box.width / 2) + (mb.x + mb.width / 2), p[1] - (box.y + box.height / 2) + (mb.y + mb.height / 2)];
+  const scale = (p: number[]) => [p[0] - (rb.x + rb.width / 2) + (mb.x + mb.width / 2), p[1] - (rb.y + rb.height / 2) + (mb.y + mb.height / 2)];
   // Software GL under load can take a moment to settle after the resize: retry the right-click until the menu opens.
   await expect(async () => {
     mb = (await map.boundingBox())!;

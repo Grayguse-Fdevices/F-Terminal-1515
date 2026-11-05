@@ -9,7 +9,7 @@ import { IconGlobe } from '../components/icons';
 import { api } from '../api';
 import { useUi } from '../store';
 import { toggleComsKill } from '../fkeyDispatch';
-import { MAX_TABS, SEARCH_URL, hostOf, isInsecure, toUrl } from '../../core/browserUrl';
+import { MAX_TABS, hostOf, isInsecure, toUrl } from '../../core/browserUrl';
 import type { BrowserDownload } from '../../core/ipcContract';
 
 interface WebviewEl extends HTMLElement {
@@ -141,9 +141,9 @@ export function Browser({ slots }: AppProps) {
         {!tab.src && (
           <div className="br-start" data-testid="br-start">
             <IconGlobe />
-            <h2>Private browsing</h2>
-            <p>Type a search or an address above. Searches go to DuckDuckGo Lite – a text-only, tracker-free engine.</p>
-            <p className="small">No history is kept. Cookies and cache live in memory only and are wiped by CLOSE BROWSER, sign-out and restart.</p>
+            <div className="br-disclaimer" data-testid="br-disclaimer">INSECURE DURING OPS – NOT FOR OPERATIONAL USE</div>
+            <input className="field br-start-search" placeholder="Search by phrase or URL" spellCheck={false} autoFocus
+              onKeyDown={(e) => { if (e.key === 'Enter') go((e.target as HTMLInputElement).value); }} data-testid="br-start-search" />
           </div>
         )}
         {killed && <div className="br-killed" data-testid="br-killed">COMS KILLED (F3)<span>PC ISOLATED – ALL BROWSER CONNECTIONS BLOCKED</span></div>}
@@ -178,7 +178,7 @@ export function Browser({ slots }: AppProps) {
     </>
   );
   const bottom = (
-    <div>{tab.src ? `${hostOf(tab.url)} · ` : ''}Private session · Search: DuckDuckGo Lite ({hostOf(SEARCH_URL)}) · Downloads → GRAYGUSE PC › downloads · Camera/mic/location/pop-ups blocked · F3 kills all connections.</div>
+    <div>{tab.src ? `${hostOf(tab.url)} · ` : ''}Search by phrase or URL · F3 kills all connections.</div>
   );
   return <AppFrame slots={slots} title="Internet Browser" icon={<IconGlobe />} main={main} side={side} bottom={bottom} />;
 }

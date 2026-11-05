@@ -13,8 +13,8 @@ import type { Scheme } from './colour';
 import type { BtDevice, EthernetAdapter, WlanNetwork } from './net';
 import type { Result, WlanStatus } from '../hal/network';
 import type { KdeEvent, KdeState } from '../main/kdeconnect/service';
-import type { SignalChat, SignalMessage, SignalState } from '../main/signal/service';
-export type { Result, WlanStatus, KdeEvent, KdeState, SignalChat, SignalMessage, SignalState };
+import type { SignalCall, SignalChat, SignalMessage, SignalState } from '../main/signal/service';
+export type { Result, WlanStatus, KdeEvent, KdeState, SignalCall, SignalChat, SignalMessage, SignalState };
 
 export interface SysInfo {
   version: string; platform: string; osRelease: string; cpu: string; cores: number; ramTotal: number; ramFree: number; uptimeSec: number;
@@ -67,6 +67,10 @@ export interface GrayGuseApi {
     setBrightness(level: number): Promise<Reading<{ level: number }>>;
     setRadio(kind: 'WiFi' | 'Bluetooth', on: boolean): Promise<{ ok: boolean; detail: string }>;
     power(action: PowerAction): Promise<{ ok: boolean; detail: string }>;
+    /** Put the computer to sleep (battery critical). */
+    sleep(): Promise<{ ok: boolean; detail: string }>;
+    /** Test hook: battery readings pushed by the test harness replace the browser's battery API. */
+    onBatteryOverride(cb: (b: { level: number; charging: boolean }) => void): () => void;
     info(): Promise<SysInfo>;
   };
   users: {
@@ -138,6 +142,7 @@ export interface GrayGuseApi {
     qr(text: string): Promise<string>;
     onState(cb: (s: SignalState) => void): () => void;
     onMessage(cb: (m: SignalMessage) => void): () => void;
+    onCall(cb: (c: SignalCall) => void): () => void;
   };
   prefs: {
     get(): Promise<{ schemes: Scheme[]; active: string | null }>;

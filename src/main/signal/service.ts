@@ -11,6 +11,7 @@ import readline from 'node:readline';
 
 export const MAX_CHATS = 5;
 export interface SignalChat { id: string; name: string; group: boolean }
+export interface SignalCall { from: string; fromName: string }
 export interface SignalMessage { chatId: string; from: string; fromName: string; text: string; at: number; outgoing: boolean }
 export interface SignalState {
   exe: string | null; linked: boolean; account: string | null; running: boolean; linking: boolean; linkUri: string | null;
@@ -117,9 +118,12 @@ export class SignalService extends EventEmitter {
   }
 
   private onEnvelope(env: Record<string, unknown>) {
+    const from = String(env.sourceNumber ?? env.source ?? '');
+    // Incoming Signal call (signal-cli cannot answer calls; GrayGuse only announces them).
+    const call = env.callMessage as { offerMessage?: unknown } | undefined;
+    if (call?.offerMessage) { this.emit('call', { from, fromName: String(env.sourceName ?? from) }); return; }
     const dm = env.dataMessage as { message?: string; groupInfo?: { groupId?: string }; timestamp?: number } | undefined;
     if (!dm?.message) return;
-    const from = String(env.sourceNumber ?? env.source ?? '');
     const chatId = dm.groupInfo?.groupId ? `group:${dm.groupInfo.groupId}` : from;
     if (!this.s.elected.some((c) => c.id === chatId)) return; // only the elected chats are forwarded
     this.push({ chatId, from, fromName: String(env.sourceName ?? from), text: dm.message.slice(0, 4000), at: Number(env.timestamp ?? dm.timestamp) || Date.now(), outgoing: false });

@@ -31,12 +31,15 @@ function useBattery(): Batt {
   useEffect(() => {
     type M = { level: number; charging: boolean; dischargingTime: number; addEventListener: (t: string, f: () => void) => void; removeEventListener: (t: string, f: () => void) => void };
     let mgr: M | null = null;
-    const update = () => mgr && setB({ level: mgr.level, charging: mgr.charging, dischargingTime: mgr.dischargingTime });
+    let overridden = false;
+    const put = (v: { level: number; charging: boolean; dischargingTime: number }) => { setB(v); useUi.getState().set({ battery: v }); };
+    const update = () => { if (mgr && !overridden) put({ level: mgr.level, charging: mgr.charging, dischargingTime: mgr.dischargingTime }); };
+    const offOverride = api.sys.onBatteryOverride((o) => { overridden = true; put({ level: o.level, charging: o.charging, dischargingTime: Infinity }); });
     const nav = navigator as Navigator & { getBattery?: () => Promise<M> };
-    if (!nav.getBattery) { setB('unavailable'); return; }
+    if (!nav.getBattery) { setB('unavailable'); return offOverride; }
     const evs = ['levelchange', 'chargingchange', 'dischargingtimechange'];
     nav.getBattery().then((m) => { mgr = m; update(); for (const ev of evs) m.addEventListener(ev, update); }).catch(() => setB('unavailable'));
-    return () => { for (const ev of evs) mgr?.removeEventListener(ev, update); };
+    return () => { offOverride(); for (const ev of evs) mgr?.removeEventListener(ev, update); };
   }, []);
   return b;
 }

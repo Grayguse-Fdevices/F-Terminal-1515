@@ -18,6 +18,8 @@ const api: GrayGuseApi = {
   },
   sys: {
     snapshot: () => inv('sys:snapshot'),
+    sleep: () => inv('sys:sleep'),
+    onBatteryOverride: (cb) => on('gg:battery-override', cb),
     applyNight: () => inv('sys:applyNight'),
     setQuiet: (on) => inv('sys:setQuiet', on),
     setComsKilled: (k) => inv('sys:setComsKilled', k),
@@ -98,6 +100,7 @@ const api: GrayGuseApi = {
     qr: (t) => inv('signal:qr', t),
     onState: (cb) => on('gg:signal-state', cb),
     onMessage: (cb) => on('gg:signal-message', cb),
+    onCall: (cb) => on('gg:signal-call', cb),
   },
   prefs: {
     get: () => inv('prefs:get'),

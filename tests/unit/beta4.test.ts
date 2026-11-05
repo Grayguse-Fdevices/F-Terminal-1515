@@ -1,0 +1,48 @@
+import { describe, it, expect } from 'vitest';
+import { mapSearch, parseGr, parseLatLon, searchPlaces } from '../../src/core/placeSearch';
+
+describe('map search', () => {
+  it('finds small places such as Wollongbar and ranks exact names first', () => {
+    const w = searchPlaces('wollongbar');
+    expect(w[0].label).toBe('Wollongbar');
+    expect(w[0].detail).toContain('NSW');
+    expect(w[0].lat).toBeCloseTo(-28.818, 2);
+    expect(searchPlaces('sydney')[0].label).toBe('Sydney');
+    expect(searchPlaces('x')).toEqual([]);
+  });
+  it('parses decimal and DMS lat/long in either order', () => {
+    expect(parseLatLon('-28.82, 153.40')).toEqual({ lat: -28.82, lon: 153.4 });
+    expect(parseLatLon('28.82S 153.40E')).toEqual({ lat: -28.82, lon: 153.4 });
+    const d = parseLatLon(`153°23'49"E 28°49'05"S`)!;
+    expect(d.lat).toBeCloseTo(-28.818, 3); expect(d.lon).toBeCloseTo(153.397, 3);
+    expect(parseLatLon('Lismore')).toBeNull();
+  });
+  it('parses full and short grid references', () => {
+    const f = parseGr('56J NP 04739 06837')!;
+    expect(f.lat).toBeCloseTo(-28.866, 2); expect(f.lon).toBeCloseTo(153.049, 2);
+    const s = parseGr('047 068', { lat: -28.8662, lon: 153.0486 })!;
+    expect(s.mgrs).toBe('56J NP 047 068');
+    expect(Math.abs(s.lat - f.lat)).toBeLessThan(0.002);
+    expect(mapSearch('56JNP0473906837')[0].kind).toBe('gr');
+    expect(mapSearch('Ballina')[0].kind).toBe('place');
+  });
+});
+
+import { batteryStep, initialGuard, RENAG_MS } from '../../src/core/battery';
+describe('battery guard', () => {
+  it('warns once at 25/15/10, then counts down at 5 % and re-prompts after 5 minutes', () => {
+    let s = initialGuard(); let a;
+    const step = (p: number, t = 0, ex: string | null = null, ch = false) => { [s, a] = batteryStep(s, { percent: p, charging: ch }, t, ex); return a; };
+    expect(step(40)).toBeNull();
+    expect(step(25)).toEqual({ type: 'warn', level: 25 });
+    expect(step(24)).toBeNull();
+    expect(step(12)).toEqual({ type: 'warn', level: 15 });
+    expect(step(9)).toEqual({ type: 'warn', level: 10 });
+    expect(step(5, 1000)).toEqual({ type: 'critical' });
+    expect(step(5, 2000)).toBeNull();                          // CANCEL → stays awake
+    expect(step(4, 1000 + RENAG_MS + 1)).toEqual({ type: 'critical' });
+    expect(step(4, 0, null, true)).toBeNull();                 // on AC: everything resets
+    expect(step(4, 10, 'PILOTING')).toEqual({ type: 'held', reason: 'PILOTING' });
+    expect(step(4, 20, 'PILOTING')).toBeNull();
+  });
+});

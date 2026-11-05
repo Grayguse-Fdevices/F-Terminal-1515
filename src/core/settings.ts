@@ -18,10 +18,12 @@ export interface Settings {
   phoneLink: boolean;
   /** Coms › Signal: signal-cli forwarding enabled (starts at sign-in when linked). */
   signalOn: boolean;
+  /** UAV Cockpit units: international aviation (kt, ft, ft/min, hPa) or metric (km/h, m, m/s, hPa). */
+  uavUnits: 'aviation' | 'metric';
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  version: 1, nightOnStartup: true, userKeys: DEFAULT_USER_KEYS, nightBrightnessCap: 50, nightVolumeCap: 20, units: 'metric', imageryDir: '', phoneLink: false, signalOn: false,
+  version: 1, nightOnStartup: true, userKeys: DEFAULT_USER_KEYS, nightBrightnessCap: 50, nightVolumeCap: 20, units: 'metric', imageryDir: '', phoneLink: false, signalOn: false, uavUnits: 'aviation',
 };
 
 const pct = (v: unknown, d: number) => (typeof v === 'number' && v >= 0 && v <= 100 ? Math.round(v) : d);
@@ -38,5 +40,6 @@ export function sanitiseSettings(v: unknown): Settings {
     imageryDir: typeof o.imageryDir === 'string' ? o.imageryDir.slice(0, 400) : '',
     phoneLink: o.phoneLink === true,
     signalOn: o.signalOn === true,
+    uavUnits: o.uavUnits === 'metric' ? 'metric' : 'aviation',
   };
 }

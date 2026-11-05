@@ -46,8 +46,8 @@ export function Overlays() {
       {screen === 'shell' && toasts.length > 0 && (
         <div className="toasts" role="status">
           {toasts.map((t) => (
-            <div key={t.id} className={`toast ${t.kind === 'info' ? 'msg-info' : 'msg-warn'}`} data-testid="toast" data-kind={t.kind}>
-              {t.kind === 'info' && <b>MSG</b>}{t.text}
+            <div key={t.id} className={`toast ${t.kind === 'info' || t.kind === 'msg' ? 'msg-info' : 'msg-warn'}`} data-testid="toast" data-kind={t.kind}>
+              {t.kind === 'info' && <b>MSG</b>}{t.kind === 'msg' && <><b>MSG</b>{'- '}</>}{t.text}
             </div>
           ))}
         </div>

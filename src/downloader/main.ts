@@ -31,6 +31,10 @@ async function freeBytes(p: string): Promise<number | null> {
   }
 }
 
+// Own identity: the downloader must never share GrayGuse's profile folder or its "one copy only" lock,
+// so both programs can run at the same time.
+app.setName('GrayGuse Imagery Downloader');
+app.setPath('userData', path.join(app.getPath('appData'), 'GrayGuse Imagery Downloader'));
 if (!app.requestSingleInstanceLock()) app.quit();
 
 app.whenReady().then(() => {

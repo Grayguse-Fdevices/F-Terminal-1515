@@ -1,5 +1,6 @@
 /** Global UI state. App-specific working state lives inside each (kept-alive) app component. */
 import { create } from 'zustand';
+import { playTone } from './tones';
 import type { AppId } from '../core/apps';
 import type { SessionInfo } from '../core/ipcContract';
 import type { SystemSnapshot } from '../core/status';
@@ -11,7 +12,7 @@ import { EMPTY_TIMERS, type TimerFile } from '../core/timers';
 export type Screen = 'boot' | 'provision' | 'signin' | 'shell' | 'corrupt';
 export type Dialog = null | 'signout' | 'zeroise' | 'contacts-setup';
 /** info = green/magenta message; warn/error = red (unchanged style). */
-export type ToastKind = 'info' | 'warn' | 'error';
+export type ToastKind = 'info' | 'msg' | 'warn' | 'error';
 export interface Toast { id: number; text: string; kind: ToastKind }
 /** Finished countdown awaiting ACK. `banner` = the timer is pinned to the top bar. */
 export interface CountdownAlert { timerId: string; name: string; banner: boolean; at: number }
@@ -33,6 +34,10 @@ export interface UiState {
   coms: RadioSelection | null;
   settings: Settings;
   snapshot: SystemSnapshot | null;
+  /** Terminal battery (null = unknown / no battery). */
+  battery: { level: number; charging: boolean; dischargingTime: number } | null;
+  /** True while a UAV link is up (sleep is held while piloting). */
+  uavLinked: boolean;
   timers: TimerFile;
   alerts: CountdownAlert[];
   pcRoot: string;
@@ -61,6 +66,8 @@ export const useUi = create<UiState>((set, get) => ({
   coms: null,
   settings: DEFAULT_SETTINGS,
   snapshot: null,
+  battery: null,
+  uavLinked: false,
   timers: EMPTY_TIMERS,
   alerts: [],
   pcRoot: '',
@@ -72,6 +79,8 @@ export const useUi = create<UiState>((set, get) => ({
   },
   toast: (text, kind = 'info', ms = 3500) => {
     const id = toastId++;
+    // Every message sounds: information = the message chirp, warnings = alert, errors = error tone.
+    playTone(kind === 'info' || kind === 'msg' ? 'message' : kind === 'error' ? 'error' : 'alert', true);
     set({ toasts: [...get().toasts, { id, text, kind }].slice(-4) });
     setTimeout(() => set({ toasts: get().toasts.filter((t) => t.id !== id) }), ms);
   },

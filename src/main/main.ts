@@ -88,6 +88,7 @@ kde.on('event', (ev) => win?.webContents.send('gg:kde-event', ev));
 const signal = new SignalService(path.join(paths.data, 'signal-cli'), () => findSignalCli(ggfs.root), (m) => log.info(m));
 signal.on('state', (st) => win?.webContents.send('gg:signal-state', st));
 signal.on('message', (m) => win?.webContents.send('gg:signal-message', m));
+signal.on('call', (c) => win?.webContents.send('gg:signal-call', c));
 const prefs = new PrefsStore(paths.data);
 const llm = new LlmService(ggfs, (m) => log.info(m), (s) => win?.webContents.send('gg:llm-status', s));
 
@@ -327,6 +328,19 @@ function registerIpc() {
   ipcMain.handle('sys:setMute', authed((m: boolean) => status.setMute(!!m)));
   ipcMain.handle('sys:setBrightness', authed((l: number) => status.setBrightness(clamp(l))));
   ipcMain.handle('sys:setRadio', authed((k: 'WiFi' | 'Bluetooth', on: boolean) => status.setRadio(k === 'Bluetooth' ? 'Bluetooth' : 'WiFi', !!on)));
+  // Sleep is allowed signed in or not (battery critical can happen on the sign-in screen).
+  ipcMain.handle('sys:sleep', async () => {
+    log.warn('battery critical: sleeping');
+    const [cmd, args] = process.platform === 'win32'
+      ? ['powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', "Add-Type -AssemblyName System.Windows.Forms; [void][System.Windows.Forms.Application]::SetSuspendState('Suspend', $false, $false)"]]
+      : ['systemctl', ['suspend']];
+    if (process.env.GRAYGUSE_NO_POWER === '1') return { ok: true, detail: `TEST: ${cmd} sleep` };
+    return new Promise((resolve) => {
+      const p = spawn(cmd, args, { windowsHide: true });
+      p.on('error', (e) => resolve({ ok: false, detail: e.message }));
+      p.on('exit', (code) => resolve(code === 0 ? { ok: true, detail: 'SLEEPING' } : { ok: false, detail: `exit ${code}` }));
+    });
+  });
   ipcMain.handle('sys:power', authed(async (a: PowerAction) => {
     const s = requireSession();
     log.warn(`power ${a} requested by user ${s.userNumber}`);
