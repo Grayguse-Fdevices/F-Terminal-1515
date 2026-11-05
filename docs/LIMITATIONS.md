@@ -58,3 +58,18 @@
 8. Image Analyse › Import image: insert an SD card / USB stick → appears automatically; remove → "NO REMOVABLE MEDIA FOUND". EDIT FIRST queue, COMPLETE, SAVE ALL. Preview: zoom, dots, Shift chains, naming, EXPORT ANNOTATED.
 9. Maps: imagery pack from D:\ (Map packs › set folder), hybrid toggle, grid/rulers, compass, route stops/speeds, imperial.
 10. Countdown alert ACK + repeating tone; F4 held with no channel holds the error tone; F12 3 s hold + siren; colour schemes per user; shut down / restart confirmation.
+
+## Beta 4 limitations
+- **Android apps**: the web layer is tested against the terminal; the Android build (Capacitor project, GgLink/GgDevice/GgDji plugins) could not be compiled here because dl.google.com (Android SDK) was blocked. Build with `mobile/README.md`.
+- **DJI**: written against MSDK v5.18 (API checked against the published classes); untested with a real aircraft. Video to the terminal is ~4 fps JPEG.
+- **Radio**: Baofeng channel cannot be set from GrayGuse yet; set it on the radio. Speech model must be downloaded once (148 MB). whisper.cpp needs the Visual C++ 2015–2022 runtime.
+- **Lite maps**: the map pack must be chosen once per app session.
+
+## Must be tested manually (Beta 4)
+1. Imagery Downloader and GrayGuse open at the same time.
+2. Map search: Wollongbar, a GR and a lat/long; grid labels readable.
+3. Battery: unplug, watch 25/15/10 % warnings and the 5 % countdown (or use a low-battery laptop); CANCEL keeps it awake; Sleep works.
+4. USB radio (Digirig + Baofeng): PTT keys the radio, receive detected, transcription text sensible; speech model download.
+5. Build the APKs; pair Lite and FT1515; Lite sign-in, medical sync both ways; FT1515 overview.
+6. DJI: Lite connects to the aircraft; take-off/land/RTH; bridge from the terminal at low height in an open area; F1 HOLD; F3 cut → hover/RTH; IR switch; drop rig.
+7. Message tone and MSG notices for SMS, calls and Signal.

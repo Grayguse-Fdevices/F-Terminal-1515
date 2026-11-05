@@ -115,3 +115,16 @@ same position, followed by app settings/information; the bottom panel holds cont
 | Image Analyse | `core/annotations.ts`, `apps/image/Annotator.tsx` (zoom/pan, dots, Shift chains, names, `NAME.ggann.json` sidecar, annotated export); removable-media detection `fs:removable` (Windows: helper `drives` = Removable drive type or USB/SD bus) |
 | Internet Browser | `main/browser.ts` (`BrowserHost`: in-memory `gg-browser` partition, permission denial, window-open policy, http/https only, downloads, wipe), `apps/Browser.tsx` (`<webview>` tabs, max 10), `core/browserUrl.ts` |
 | Medical | single-column forms; `core/medical.ts › migrateFields` folds Beta 2 fields into the new ones |
+
+## Beta 4 additions
+
+| Area | Module(s) |
+|---|---|
+| UAV (DJI) | `core/uav/controls.ts` (key → stick mapping, legend), `core/uav/protocol.ts` (terminal ↔ bridge v1), `main/uavlink/server.ts` (TLS WebSocket, QR pairing with pinned cert, one bridge), `apps/Uav.tsx`; bridge = GrayGuse Terminal Lite (`mobile/src/lite/Uav.tsx` + `GgDjiPlugin.java`, DJI MSDK v5); simulator `tools/uav-sim/bridge-sim.cjs` |
+| Radio | `renderer/radioUsb.ts` (USB audio in/out, Web Serial RTS PTT, squelch detector `core/radio/squelch.ts`), `apps/coms/RadioInterface.tsx`, `main/speech.ts` (bundled whisper.cpp `resources/whisper`, model in `GRAYGUSE PC/tools/whisper`) |
+| Companion apps | `main/companion/server.ts` (pairing, device tokens, overview push, medical envelope sync), `core/companion/{protocol,crypto}.ts` (shared with the phones), `apps/sysfunc/Companions.tsx` |
+| Phone apps | `mobile/` – Vite multi-app (Lite, FT1515) + Capacitor 8 Android project with flavours; plugins `GgLink` (pinned TLS WebSocket), `GgDevice` (keep-awake, battery, zeroise), `GgDji` |
+| Maps | grey grid with slanted ruler labels (`maps/gridOverlay.ts`), search (`core/placeSearch.ts`, gazetteer `core/data/gazetteer-au.json` from GeoNames via `scripts/build-gazetteer.mjs`), map resizes with its panel (ResizeObserver); MapLibre 6 with bundled ES-module worker |
+| Messages & tones | `toast(kind 'msg')` → `MSG - …`; 4th tone `message`; Signal call events |
+| Battery | `core/battery.ts` (warnings/critical state machine), `shell/BatteryGuard.tsx`, `sys:sleep` |
+| Downloader | own app name + userData so it runs alongside GrayGuse |

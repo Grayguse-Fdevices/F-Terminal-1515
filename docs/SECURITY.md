@@ -44,3 +44,10 @@ Planned scope when enabled:
 - **Internet Browser:** in-memory session (no history, cookies or cache survive CLOSE BROWSER, sign-out or restart); camera, microphone, location, notifications, USB/serial/HID and every other permission denied; scripted pop-ups blocked; only http/https; insecure pages flagged; downloads are saved, never opened automatically; F3 blocks it completely (including localhost). The user agent does not advertise Electron/GrayGuse.
 - **F3 isolation tasks** run as SYSTEM and only enable/disable network adapters listed in their own state file; installing them needs one elevated run of `SETUP-NETWORK-ISOLATION`.
 - **Image annotations** (`*.ggann.json`) and annotated exports are plain files in GRAYGUSE PC.
+
+## Beta 4
+- **UAV link** (ports 18450–18460): TLS WebSocket; the pairing QR carries a one-time token and the certificate SHA-256, which the bridge pins. One bridge at a time; F3 and sign-out stop it. Commands are clamped to −1…1; drop requires a double press.
+- **Companion link** (ports 18470–18480): one-time pairing code (10 min) → per-device token stored as a SHA-256 hash; devices removable in SysFunc. FT1515 gets only the overview (no user data). Lite users authenticate with their password (3 attempts per connection, separate from the terminal's sign-in guard) and receive only their own wrapped data key; medical logs are exchanged as AES-256-GCM envelopes bound to id and owner; the terminal refuses envelopes for another owner. F3 stops the server.
+- **Phone storage**: data key never stored; encryption key asked whenever Medical Logs opens; offline sign-in uses a scrypt verifier. ZEROISE wipes all app data and locks the screen if allowed.
+- **Speech**: transcription runs locally; audio clips are written to a temporary folder and deleted after transcription.
+- **Dependencies**: MapLibre GL 6.14 (fixes GHSA-jrc7-96c5-q579); ws 8.21.3. Remaining audit findings are in build/test tools only (vitest, minimatch in electron-builder, uuid in @capacitor/cli) and are not shipped.

@@ -36,3 +36,11 @@
 - Phase C (Maps): GR/lat-long rulers, compass rose, click-to-POI, route stops/leg speeds, totals, imperial units, NSW imagery + hybrid + map packs, GPS/sensor retrofit points. Finding: route layers were skipped while tiles loaded (`isStyleLoaded()` false) → check the source instead; a missing glyph (⏸) broke the waypoint layer.
 - Phase D: UAV CONNECT placeholder, single-column Medical, image annotations + removable-media import queue, Internet Browser. Findings: drawing an `ggfile://` image taints the canvas → export decodes the bytes; `<webview>` needs `allowpopups` for link-to-new-tab, with all requests still denied by the main process; the generic window-open handler had to skip webviews.
 - Tests: 67 unit, 17 end-to-end flows (Linux/Xvfb). Windows-only paths are on the Beta 3 manual list in LIMITATIONS.md.
+
+## 05NOV2026 – Beta 4
+- Phase A: downloader identity (runs with GrayGuse), grey grid + slanted labels, AU search, map ResizeObserver fix (clicks landed off after the route table opened), MSG notices + message tone, battery guard, browser start page.
+- Phase B: UAV link server + keyboard flight controls + legend + simulated bridge; ws pinned to a patched version (advisories in older 8.x).
+- Phase C: USB radio interface (Web Serial PTT, squelch receive), bundled whisper.cpp transcription.
+- Phase D: companion server + phone crypto; Lite and FT1515 web apps tested in Chromium against the terminal; Capacitor Android project + Java plugins (not compiled – SDK host blocked).
+- Security: MapLibre 6.14 (critical advisory in ≤6.4); v6 needs its worker URL set explicitly (blank map otherwise).
+- Manuals: main handbook updated (Beta 4 chapters, External setup, Companion apps), new Lite & FT1515 user guide.

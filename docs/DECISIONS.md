@@ -76,3 +76,16 @@
 - Browser pop-ups: `allowpopups` is set on each `<webview>` only so that every window request reaches the main-process handler, which always denies it; user link clicks that ask for a new tab open a GrayGuse tab instead.
 - Removable media on Windows = drive type Removable **or** a USB/SD/MMC bus (USB hard drives report "Fixed").
 - Image annotations use image-pixel coordinates, so they stay aligned at any zoom and in the export.
+
+## Beta 4 (approved 05NOV2026)
+
+See `docs/BETA4-SPEC.md`. Implementation choices:
+- DJI control goes through an Android bridge (GrayGuse Terminal Lite running DJI Mobile SDK v5): DJI offers no Windows/Linux flight-control SDK. Target aircraft Mini 3 / 3 Pro / 4 Pro (original Mavic Pro unsupported by MSDK v5). Thermal mod = separate video source; payload drop = bottom auxiliary light pulse.
+- Keyboard control must be switched on in the cockpit and only acts while UAV Cockpit is on screen; the bridge hovers after 500 ms without stick messages.
+- Radio: USB audio + serial RTS PTT (Digirig-type). Channel programming over USB deferred until the Baofeng model is known.
+- Transcription: whisper.cpp bundled; the English base model is downloaded once (huggingface.co was blocked in the build environment) or copied into tools/whisper.
+- Companion link separate from the UAV link (different ports, per-device tokens). Medical sync exchanges encrypted envelopes only; the terminal returns the user's wrapped data key after password verification, the phone unwraps with the encryption key.
+- Phone apps: one web code base (React) for Lite and FT1515, Capacitor 8 flavours; ZEROISE = lock screen (device-admin force-lock) + clearApplicationUserData (apps cannot power phones off).
+- Place search covers all of Australia (GeoNames ≥ 1000 people).
+- A fourth tone (message chirp) was added to the three speaker tones by request.
+- MapLibre upgraded to 6.14 for GHSA-jrc7-96c5-q579.

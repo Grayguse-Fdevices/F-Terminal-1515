@@ -20,6 +20,7 @@ test('UAV Cockpit: pair the bridge by code, keyboard flight (WASD/arrows/Q/E/G/R
   await page.getByTestId('uav-connect').click();
   await expect(page.getByTestId('uav-pairing')).toBeVisible();
   await expect(page.locator('.uav-qr svg')).toBeVisible();
+  await shot(page, 'b4-uav-pairing');
   const pairing = JSON.parse((await page.getByTestId('uav-pair-payload').textContent())!);
   expect(pairing).toMatchObject({ app: 'grayguse-uav', host: '127.0.0.1' });
   expect(pairing.fp).toMatch(/^[0-9a-f]{64}$/);

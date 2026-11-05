@@ -47,6 +47,7 @@ test('Phone apps: Lite pairs, signs in via the terminal, syncs encrypted medical
     await ph.goto(lite.url);
     await expect(ph.getByTestId('lite-signin')).toBeVisible();
     await expect(ph.locator('.gg')).toHaveClass(/night/); // starts in Night
+    await shot(ph, 'b4-lite-signin');
     await ph.getByTestId('lite-pair').click();
     await expect(ph.getByTestId('m-link')).toHaveText('TERMINAL ONLINE', { timeout: 15_000 });
     await expect(page.getByTestId('comp-devices')).toContainText('TERMINAL LITE');
@@ -87,6 +88,8 @@ test('Phone apps: Lite pairs, signs in via the terminal, syncs encrypted medical
     await ph.getByTestId('lo-calc').click();
     await ph.getByTestId('lo-calc-input').fill('2*(3+4)'); await ph.getByTestId('lo-calc-input').press('Enter');
     await expect(ph.getByTestId('lo-calc-input')).toHaveValue('14');
+    await shot(ph, 'b4-lite-office');
+    await ph.getByTestId('fn-maps').click(); await ph.waitForTimeout(2500); await shot(ph, 'b4-lite-maps');
 
     // ---- FT1515
     await openApp(page, 'sysfunc'); await page.getByTestId('sys-sec-companions').click();
