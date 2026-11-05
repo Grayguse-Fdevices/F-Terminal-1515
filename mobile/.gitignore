@@ -1,2 +1,7 @@
 public/maps/
 public/map-assets/
+android/local.properties
+android/app/build/
+android/build/
+android/.gradle/
+dist/

@@ -114,6 +114,8 @@ export function App() {
       {link.paired && <p className="small">{link.paired.host}:{link.paired.port}</p>}
       <div className="row"><button className="btn" onClick={() => void pair()}>RE-PAIR</button>
         {link.paired && <button className="btn" onClick={() => { if (window.confirm('Forget this terminal?')) void link.forget(); }}>FORGET</button>}</div>
+      <h3>Zeroise</h3>
+      <button className="btn" onClick={() => void device.requestLockPermission()}>ALLOW SCREEN LOCK</button>
       <h3>About</h3>
       <p className="small">FT1515 shows what the terminal shows. It has no access to user data, medical logs or radio audio.</p>
     </>

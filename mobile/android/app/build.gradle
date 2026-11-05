@@ -1,0 +1,102 @@
+apply plugin: 'com.android.application'
+
+android {
+    namespace = "au.grayguse.terminallite"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "au.grayguse.terminallite"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode 4
+        versionName "0.4.0-beta.4"
+        // DJI App Key (developer.dji.com, bound to the package name). Put DJI_API_KEY_LITE=... in
+        // android/local.properties – never commit it.
+        manifestPlaceholders = [djiApiKey: localProp('DJI_API_KEY_LITE', '')]
+        ndk { abiFilters 'arm64-v8a' }
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    // Two apps from one project.
+    flavorDimensions = ["app"]
+    productFlavors {
+        lite {
+            dimension "app"
+            applicationId "au.grayguse.terminallite"
+            resValue "string", "app_name", "GrayGuse Terminal Lite"
+            resValue "string", "title_activity_main", "GrayGuse Terminal Lite"
+            buildConfigField "boolean", "WITH_DJI", "true"
+        }
+        ft1515 {
+            dimension "app"
+            applicationId "au.grayguse.ft1515"
+            resValue "string", "app_name", "FT1515"
+            resValue "string", "title_activity_main", "FT1515"
+            buildConfigField "boolean", "WITH_DJI", "false"
+        }
+    }
+    sourceSets {
+        main { assets.srcDirs = [] } // Capacitor's copy is replaced by the per-app folders below
+        // Each app's web layer (built by `npm run build` in mobile/).
+        lite { assets.srcDirs = ['../../dist/lite-assets'] }
+        ft1515 { assets.srcDirs = ['../../dist/ft1515-assets'] }
+    }
+    buildFeatures { buildConfig = true }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    packaging {
+        // DJI Mobile SDK v5 native libraries must not be stripped or compressed.
+        jniLibs { useLegacyPackaging = true; keepDebugSymbols += ['*/*/libconstants.so', '*/*/libdji_innertools.so', '*/*/libdjibase.so', '*/*/libDJICSDKCommon.so', '*/*/libDJIFlySafeCore-CSDK.so', '*/*/libdjifs_jni-CSDK.so', '*/*/libDJIRegister.so', '*/*/libdjisdk_jni.so', '*/*/libDJIUpgradeCore.so', '*/*/libDJIUpgradeJNI.so', '*/*/libDJIWaypointV2Core-CSDK.so', '*/*/libdjiwpv3.so', '*/*/libFlightRecordEngine.so', '*/*/libvideo-framing.so', '*/*/libwaes.so', '*/*/libagora-rtsa-sdk.so', '*/*/libc++.so', '*/*/libc++_shared.so', '*/*/libmrtc_28181.so', '*/*/libmrtc_agora.so', '*/*/libmrtc_core.so', '*/*/libmrtc_core_jni.so', '*/*/libmrtc_data.so', '*/*/libmrtc_log.so', '*/*/libmrtc_onvif.so', '*/*/libmrtc_rtmp.so', '*/*/libmrtc_rtsp.so'] }
+        resources { excludes += ['META-INF/rxjava.properties'] }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+    // Terminal link: TLS WebSocket with the terminal's certificate pinned (from the pairing code).
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+    // DJI Mobile SDK v5 (GrayGuse Terminal Lite only).
+    liteImplementation 'com.dji:dji-sdk-v5-aircraft:5.18.0'
+    liteCompileOnly 'com.dji:dji-sdk-v5-aircraft-provided:5.18.0'
+    liteRuntimeOnly 'com.dji:dji-sdk-v5-networkImp:5.18.0'
+}
+
+def localProp(String key, String fallback) {
+    def f = rootProject.file('local.properties')
+    if (!f.exists()) return fallback
+    def p = new Properties(); f.withInputStream { p.load(it) }
+    return p.getProperty(key, fallback)
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}

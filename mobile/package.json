@@ -9,7 +9,9 @@
     "build:ft1515": "node scripts-copy-assets.mjs && vite build --mode ft1515",
     "build": "npm run build:lite && npm run build:ft1515",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "preview": "vite --mode lite"
+    "preview": "vite --mode lite",
+    "android:prepare": "npm run build && npx cap sync android && node scripts-android-assets.mjs",
+    "android:apk": "npm run android:prepare && cd android && ./gradlew assembleLiteRelease assembleFt1515Release"
   },
   "dependencies": {
     "@capacitor/android": "8.5.2",

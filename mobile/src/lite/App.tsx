@@ -118,6 +118,9 @@ export function App() {
         <button className="btn" onClick={() => void scanQr().then(async (c) => { if (c) { try { await link.pair(c); toast('PAIRED', 'info'); } catch (e) { toast(errText(e), 'warn'); } } })}>PAIR</button>
         <button className="btn" onClick={() => { signOut(); setSigned(false); }} data-testid="lite-signout">SIGN OUT</button>
       </div>
+      <h3>Zeroise</h3>
+      <button className="btn" onClick={() => void device.requestLockPermission()}>ALLOW SCREEN LOCK</button>
+      <p className="small">Lets ZEROISE also lock this phone (asked once by Android).</p>
     </>
   );
   return (

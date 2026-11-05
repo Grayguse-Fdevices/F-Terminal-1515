@@ -36,6 +36,7 @@ interface GgLinkNative {
 interface GgDeviceNative {
   keepAwake(o: { on: boolean }): Promise<void>;
   lockAndExit(): Promise<{ locked: boolean; detail: string }>;
+  requestLockPermission(): Promise<void>;
   battery(): Promise<{ percent: number; charging: boolean }>;
 }
 
@@ -155,6 +156,8 @@ export async function scanQr(): Promise<string | null> {
 export const device = {
   keepAwake: (on: boolean) => (isNative ? GgDevice.keepAwake({ on }) : Promise.resolve()),
   async lockAndExit() { if (isNative) return GgDevice.lockAndExit(); return { locked: false, detail: 'PREVIEW – PHONE NOT LOCKED' }; },
+  /** One-time Android prompt so ZEROISE can also lock the phone. */
+  requestLockPermission: () => (isNative ? GgDevice.requestLockPermission() : Promise.resolve()),
   async battery(): Promise<{ percent: number; charging: boolean } | null> {
     if (isNative) { try { return await GgDevice.battery(); } catch { return null; } }
     const nav = navigator as Navigator & { getBattery?: () => Promise<{ level: number; charging: boolean }> };
