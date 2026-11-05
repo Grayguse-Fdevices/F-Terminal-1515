@@ -63,7 +63,12 @@ test('Maps: GR grid + rulers, compass, click = POI, route stops/leg speed via ri
   await activeLayer(page).getByTestId('subback').filter({ visible: true }).click();
   await page.getByTestId('box-routes').click();
   await page.getByTestId('route-new').click();
-  // Measure the map on this screen (the Routes toolbar differs from Explore's).
+  // Measure the map on this screen (the Routes toolbar differs from Explore's), once its canvas has
+  // caught up with the panel size (the route table shrinks the map).
+  await expect.poll(() => map.evaluate((el) => {
+    const c = el.querySelector('canvas.maplibregl-canvas') as HTMLCanvasElement | null;
+    return !!c && Math.abs(c.clientHeight - el.clientHeight) < 2 && Math.abs(c.clientWidth - el.clientWidth) < 2;
+  }), { timeout: 15_000 }).toBe(true);
   const rb = (await map.boundingBox())!;
   const pts = [[0.25, 0.3], [0.55, 0.4], [0.75, 0.55]].map(([fx, fy]) => [rb.x + rb.width * fx, rb.y + rb.height * fy]);
   for (const [x, y] of pts) await page.mouse.click(x, y);
