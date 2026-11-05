@@ -29,7 +29,9 @@ export type BridgeMsg =
   | { t: 'auth'; token: string; v: number; bridge: string }
   | { t: 'aircraft'; model: string; serial?: string; irCamera: boolean; payloadDrop: boolean; simulated: boolean }
   | { t: 'telemetry'; d: Partial<Telemetry> }
-  | { t: 'event'; level: 'info' | 'warn' | 'error'; text: string };
+  | { t: 'event'; level: 'info' | 'warn' | 'error'; text: string }
+  /** Video frame as text (phone bridges): base64 JPEG. Binary frames are also accepted. */
+  | { t: 'frame'; source: 'visible' | 'ir'; jpeg: string };
 
 export const clampStick = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0);
 export function parseBridgeMsg(raw: string): BridgeMsg | null {

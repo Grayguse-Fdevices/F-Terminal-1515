@@ -5,8 +5,8 @@
   "description": "GrayGuse Terminal Lite and FT1515 (Android, Capacitor)",
   "type": "module",
   "scripts": {
-    "build:lite": "vite build --mode lite",
-    "build:ft1515": "vite build --mode ft1515",
+    "build:lite": "node scripts-copy-assets.mjs && vite build --mode lite",
+    "build:ft1515": "node scripts-copy-assets.mjs && vite build --mode ft1515",
     "build": "npm run build:lite && npm run build:ft1515",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "preview": "vite --mode lite"
@@ -17,6 +17,7 @@
     "@capacitor/core": "8.5.2",
     "@capacitor/filesystem": "8.1.5",
     "@capacitor/preferences": "8.0.1",
+    "@protomaps/basemaps": "^5.7.0",
     "maplibre-gl": "6.14.0",
     "mgrs": "2.1.0",
     "pmtiles": "4.3.0",
@@ -30,6 +31,6 @@
     "@types/react-dom": "19.2.2",
     "@vitejs/plugin-react": "5.0.4",
     "typescript": "5.9.3",
-    "vite": "7.1.12"
+    "vite": "7.3.7"
   }
 }

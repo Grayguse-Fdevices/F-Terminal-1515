@@ -121,6 +121,9 @@ export class UavLinkServer extends EventEmitter {
       this.s.lastTelemetryAt = Date.now();
       this.emit('telemetry', this.telemetry);
     } else if (m.t === 'event') this.emit('event', { level: m.level, text: String(m.text).slice(0, 200) });
+    else if (m.t === 'frame' && typeof m.jpeg === 'string' && m.jpeg.length < 3_000_000) {
+      this.emit('frame', { source: m.source === 'ir' ? 'ir' : 'visible', jpeg: new Uint8Array(Buffer.from(m.jpeg, 'base64')) });
+    }
   }
 
   private sendRaw(m: TerminalMsg) { if (this.sock && this.sock.readyState === 1) this.sock.send(JSON.stringify(m)); }

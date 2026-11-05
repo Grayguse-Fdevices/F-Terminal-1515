@@ -1,0 +1,23 @@
+html.video-under, html.video-under body, html.video-under #root, html.video-under .main, html.video-under .luav { background: transparent !important; }
+.signin { max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; padding: 16px; }
+.signin h1 { color: var(--red); text-align: center; }
+.logo-word { font-size: 40px; font-weight: 900; letter-spacing: 0.04em; text-align: center; } .logo-word small { display: block; font-size: 16px; }
+.lm-field { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; font-weight: 700; }
+.calc-keys { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 8px; } .calc-keys .btn { font-size: 20px; }
+.li-stage { position: relative; height: 100%; overflow: auto; display: flex; align-items: center; justify-content: center; touch-action: manipulation; }
+.li-wrap { position: relative; transform-origin: center; max-width: 100%; max-height: 100%; }
+.li-wrap img { display: block; max-width: calc(100vw - 40px); max-height: calc(100vh - var(--bar-h) - var(--fn-h) - 8px); }
+.li-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.lmap { position: relative; height: 100%; } .lmap-holder { position: absolute; inset: 0; }
+.lmap-bar { position: absolute; left: 8px; top: 8px; z-index: 5; width: min(420px, 60%); }
+.lmap-hits { list-style: none; margin: 0; padding: 0; background: #000; border: 2px solid #fff; } .lmap-hits button { width: 100%; text-align: left; background: none; border: 0; color: #fff; padding: 10px; font: inherit; } .lmap-hits span { color: #aaa; font-size: 12px; }
+.lmap-cross { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; border: 2px solid #fff; border-radius: 50%; pointer-events: none; z-index: 4; }
+.lmap-readout { position: absolute; left: 8px; bottom: 8px; z-index: 5; background: #000; border: 2px solid #fff; padding: 4px 8px; font-weight: 700; }
+.me-dot { width: 18px; height: 18px; background: #2a7dff; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 6px rgba(42,125,255,0.3); }
+.search-pin { position: relative; width: 0; height: 0; } .search-pin i { position: absolute; left: -11px; top: -30px; width: 22px; height: 22px; background: #e00; border: 3px solid #fff; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); } .search-pin span { position: absolute; left: 16px; top: -34px; white-space: nowrap; background: #000; color: #fff; font-weight: 700; padding: 1px 6px; border: 1px solid #fff; }
+.luav { position: relative; height: 100%; background: #070707; color: #0f0; }
+.luav-none { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #555; gap: 6px; } .luav-none b { font-size: 34px; }
+.luav-hud { position: absolute; left: 8px; right: 44px; top: 8px; display: flex; justify-content: space-between; pointer-events: none; text-shadow: 0 0 3px #000; }
+.luav-hud > div { display: flex; flex-direction: column; align-items: center; border: 2px solid #0f0; padding: 4px 10px; min-width: 120px; background: rgba(0,0,0,0.35); } .luav-hud b { font-size: 34px; } .luav-hud small { font-size: 13px; font-weight: 700; }
+.luav-btns { position: absolute; left: 8px; right: 44px; bottom: 8px; display: flex; gap: 6px; } .luav-btns .btn { flex: 1; min-height: 56px; border-color: #0f0; }
+.app-layer { position: absolute; inset: 0; overflow: auto; } .app-layer[data-active='false'] { visibility: hidden; pointer-events: none; }
