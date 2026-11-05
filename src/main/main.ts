@@ -22,6 +22,8 @@ import { PlaceholderNetworkControl, WindowsNetworkControl, type NetworkControl }
 import { Logger } from './logger';
 import { resolvePaths, resourcePath } from './paths';
 import { BrowserHost } from './browser';
+import { clampStick, type TerminalMsg } from '../core/uav/protocol';
+import { UavLinkServer } from './uavlink/server';
 import { ComsKill } from './comsKill';
 import { GgFs } from './ggfs';
 import { installProtocols, registerSchemes } from './protocols';
@@ -90,6 +92,11 @@ signal.on('state', (st) => win?.webContents.send('gg:signal-state', st));
 signal.on('message', (m) => win?.webContents.send('gg:signal-message', m));
 signal.on('call', (c) => win?.webContents.send('gg:signal-call', c));
 const prefs = new PrefsStore(paths.data);
+const uavLink = new UavLinkServer({ dir: path.join(paths.data, 'uavlink'), name: 'GrayGuse F-Terminal', log: (m) => log.info(m), hostOverride: process.env.GRAYGUSE_UAV_HOST });
+uavLink.on('state', (st) => win?.webContents.send('gg:uav-state', st));
+uavLink.on('telemetry', (t) => win?.webContents.send('gg:uav-telemetry', t));
+uavLink.on('frame', (f) => win?.webContents.send('gg:uav-frame', f));
+uavLink.on('event', (ev) => win?.webContents.send('gg:uav-event', ev));
 const llm = new LlmService(ggfs, (m) => log.info(m), (s) => win?.webContents.send('gg:llm-status', s));
 
 let win: BrowserWindow | null = null;
@@ -194,6 +201,7 @@ async function setComsKilled(killed: boolean): Promise<ComsKillResult> {
     comsKill.set(true);
     const st: KillState = { isolated: false, wifiRadio: false, wifiProfile: null, bt: false, kde: kde.running, signal: signal.state().running };
     kde.stop(); signal.stop(); imageryCtl?.abort();
+    if (uavLink.state().listening) { uavLink.stop(); details.push('UAV LINK CUT – AIRCRAFT FOLLOWS ITS LINK-LOSS SETTING'); }
     await radio.disconnect(); await uav.disconnect(); await sat.disconnect();
     details.push('GRAYGUSE LINKS CUT');
     const snap = await status.snapshot();
@@ -283,6 +291,7 @@ function registerIpc() {
     medical.lock();
     contacts.lock();
     stopUserServices();
+    uavLink.stop();
     llm.stop();
     await browser.clear();
     await radio.pttUp();
@@ -317,6 +326,8 @@ function registerIpc() {
       systemMuted = quietMutedSystem || (snap.volume.kind === 'ok' && snap.volume.value.muted);
     } else if (quietMutedSystem) { await status.setMute(false); quietMutedSystem = false; }
     const u = on ? await uav.holdPosition() : await uav.resume();
+    // F1 Quiet pauses the aircraft: the bridge is told to hold position (no-op when no bridge).
+    if (on && uavLink.send({ t: 'cmd', cmd: 'hold' })) log.info('quiet: UAV HOLD sent to bridge');
     const l = await leds.setAllOff(!!on);
     log.info(`quiet ${on ? 'ON' : 'OFF'}; system muted=${systemMuted}; uav=${u.detail}; leds=${l.detail}`);
     return { systemMuted, uav: u.detail, leds: l.supported ? 'LEDS OFF' : 'LED CONTROL N/A' };
@@ -512,6 +523,29 @@ function registerIpc() {
   ipcMain.handle('signal:elect', authed((c: Array<{ id: string; name: string; group: boolean }>) => signal.setElected(Array.isArray(c) ? c : [])));
   ipcMain.handle('signal:send', authed((c: string, t: string) => signal.send(String(c), String(t).slice(0, 4000))));
   ipcMain.handle('signal:history', authed((c: string) => signal.history(String(c))));
+  ipcMain.handle('uav:state', authed(() => uavLink.state()));
+  ipcMain.handle('uav:start', authed(async () => {
+    if (comsKill.killed) throw new Error('COMS KILLED (F3)');
+    const st = await uavLink.start();
+    const qr = st.pairing ? await QRCode.toString(JSON.stringify(st.pairing), { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }) : '';
+    return { state: st, qr };
+  }));
+  ipcMain.handle('uav:stop', authed(() => { uavLink.stop(); }));
+  ipcMain.handle('uav:send', authed((m: TerminalMsg) => {
+    if (!m || typeof m !== 'object') return false;
+    switch (m.t) {
+      case 'stick': return uavLink.send({ t: 'stick', seq: Number(m.seq) | 0, pitch: clampStick(m.pitch), roll: clampStick(m.roll), yaw: clampStick(m.yaw), throttle: clampStick(m.throttle) });
+      case 'gimbal': return uavLink.send({ t: 'gimbal', tilt: clampStick(m.tilt), pan: clampStick(m.pan) });
+      case 'camera': return uavLink.send({ t: 'camera', source: m.source === 'ir' ? 'ir' : 'visible' });
+      case 'drop': log.warn('UAV payload drop commanded'); return uavLink.send({ t: 'drop' });
+      case 'cmd': {
+        const ok = ['takeoff', 'land', 'rth', 'hold', 'photo', 'record-start', 'record-stop'].includes(m.cmd);
+        if (ok) log.info(`UAV command ${m.cmd}`);
+        return ok && uavLink.send({ t: 'cmd', cmd: m.cmd });
+      }
+      default: return false;
+    }
+  }));
   ipcMain.handle('signal:qr', authed((t: string) => QRCode.toString(String(t).slice(0, 2000), { type: 'svg', margin: 1, errorCorrectionLevel: 'M' })));
 
   // ---- per-user preferences

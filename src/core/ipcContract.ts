@@ -13,7 +13,10 @@ import type { Scheme } from './colour';
 import type { BtDevice, EthernetAdapter, WlanNetwork } from './net';
 import type { Result, WlanStatus } from '../hal/network';
 import type { KdeEvent, KdeState } from '../main/kdeconnect/service';
+import type { UavLinkState } from '../main/uavlink/server';
+import type { Telemetry, TerminalMsg } from './uav/protocol';
 import type { SignalCall, SignalChat, SignalMessage, SignalState } from '../main/signal/service';
+export type { UavLinkState };
 export type { Result, WlanStatus, KdeEvent, KdeState, SignalCall, SignalChat, SignalMessage, SignalState };
 
 export interface SysInfo {
@@ -111,6 +114,17 @@ export interface GrayGuseApi {
     btPair(id: string, pair: boolean): Promise<Result>;
     isolation(): Promise<{ supported: boolean; installed: boolean }>;
     isolationSetup(): Promise<Result>;
+  };
+  uav: {
+    state(): Promise<UavLinkState>;
+    /** Start the link server and get a fresh pairing QR (SVG) for GrayGuse Lite. */
+    start(): Promise<{ state: UavLinkState; qr: string }>;
+    stop(): Promise<void>;
+    send(m: TerminalMsg): Promise<boolean>;
+    onState(cb: (s: UavLinkState) => void): () => void;
+    onTelemetry(cb: (t: Partial<Telemetry>) => void): () => void;
+    onFrame(cb: (f: { source: 'visible' | 'ir'; jpeg: Uint8Array }) => void): () => void;
+    onEvent(cb: (e: { level: 'info' | 'warn' | 'error'; text: string }) => void): () => void;
   };
   browser: {
     /** Wipe cookies, storage, cache and open connections of the browser session. */

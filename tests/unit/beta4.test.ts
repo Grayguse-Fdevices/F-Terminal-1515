@@ -46,3 +46,30 @@ describe('battery guard', () => {
     expect(step(4, 20, 'PILOTING')).toBeNull();
   });
 });
+
+import { describe as describeCtl, gimbal, initialControls, keyDown, keyUp, legend, releaseAll, sticks } from '../../src/core/uav/controls';
+describe('UAV keyboard controls', () => {
+  it('maps WASD/arrows to scaled sticks, Q/E speed, G camera arrows, R IR, T double-press drop', () => {
+    let s = initialControls(); let ev;
+    [s] = keyDown(s, 'W', 0); [s] = keyDown(s, 'D', 0); [s] = keyDown(s, 'UP', 0);
+    expect(sticks(s)).toEqual({ pitch: 0.3, roll: 0.3, yaw: 0, throttle: 0.3 });
+    expect(describeCtl(s)).toBe('FWD + RIGHT · ALT UP · 30 %');
+    for (let i = 0; i < 9; i++) [s] = keyDown(s, 'Q', 0);
+    expect(s.speed).toBe(100);
+    for (let i = 0; i < 12; i++) [s] = keyDown(s, 'E', 0);
+    expect(s.speed).toBe(0);
+    expect(describeCtl(s)).toBe('HOVER (SPEED 0 %)');
+    [s] = keyDown(s, 'Q', 0); [s] = keyDown(s, 'Q', 0); [s] = keyDown(s, 'Q', 0);
+    [s, ev] = keyDown(s, 'G', 0);
+    expect(ev).toEqual({ type: 'arrows', arrows: 'camera' });
+    [s] = keyDown(s, 'LEFT', 0);
+    expect(sticks(s).yaw).toBe(0); expect(gimbal(s)).toEqual({ tilt: 0, pan: -1 });
+    expect(legend('camera').find(([k]) => k === '←')![1]).toBe('CAM L');
+    [s, ev] = keyDown(s, 'R', 0); expect(ev).toEqual({ type: 'camera', camera: 'ir' });
+    [s, ev] = keyDown(s, 'T', 1000); expect(ev).toEqual({ type: 'drop-armed' });
+    [s, ev] = keyDown(s, 'T', 3500); expect(ev).toEqual({ type: 'drop-armed' });   // too late – re-armed
+    [s, ev] = keyDown(s, 'T', 4000); expect(ev).toEqual({ type: 'drop' });
+    s = keyUp(s, 'W'); expect(sticks(s).pitch).toBe(0);
+    s = releaseAll(s); expect(describeCtl(s)).toBe('HOVER');
+  });
+});

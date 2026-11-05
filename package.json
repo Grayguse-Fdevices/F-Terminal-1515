@@ -28,6 +28,7 @@
     "@types/qrcode": "^1.5.5",
     "@types/react": "^19.2.2",
     "@types/react-dom": "^19.2.2",
+    "@types/ws": "^8.18.1",
     "@vitejs/plugin-react": "^5.0.4",
     "all-the-cities": "^3.1.0",
     "electron": "^44.10.1",
@@ -104,5 +105,8 @@
       "artifactName": "GrayGuse-F-TERMINAL-${version}-portable-x64.${ext}"
     }
   },
-  "license": "UNLICENSED"
+  "license": "UNLICENSED",
+  "dependencies": {
+    "ws": "^8.21.3"
+  }
 }

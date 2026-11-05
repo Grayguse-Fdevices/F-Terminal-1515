@@ -71,6 +71,16 @@ const api: GrayGuseApi = {
     isolation: () => inv('net:isolation'),
     isolationSetup: () => inv('net:isolationSetup'),
   },
+  uav: {
+    state: () => inv('uav:state'),
+    start: () => inv('uav:start'),
+    stop: () => inv('uav:stop'),
+    send: (m) => inv('uav:send', m),
+    onState: (cb) => on('gg:uav-state', cb),
+    onTelemetry: (cb) => on('gg:uav-telemetry', cb),
+    onFrame: (cb) => on('gg:uav-frame', cb),
+    onEvent: (cb) => on('gg:uav-event', cb),
+  },
   browser: {
     clear: () => inv('browser:clear'),
     onEvent: (cb) => on('gg:browser-event', cb),
