@@ -120,7 +120,8 @@ test('Office: notes, scientific calculator, timers on the banner, calendar', asy
   await page.getByTestId('timer-kind-stopwatch').click();
   await page.getByTestId('timer-add').click();
   await expect(page.getByTestId('timer-row')).toHaveCount(2);
-  await expect.poll(() => JSON.parse(fs.readFileSync(path.join(e.pcDir, 'office', 'timers.json'), 'utf8')).timers.length).toBe(2);
+  const timersFile = path.join(e.pcDir, 'office', 'timers.json');
+  await expect.poll(() => (fs.existsSync(timersFile) ? JSON.parse(fs.readFileSync(timersFile, 'utf8')).timers.length : 0)).toBe(2);
 
   await activeLayer(page).getByTestId('subback').click();
   await page.getByTestId('box-calendar').click();

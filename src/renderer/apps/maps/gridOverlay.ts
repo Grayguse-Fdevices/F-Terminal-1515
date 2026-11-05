@@ -1,5 +1,5 @@
 /** Draws the MGRS (GR) grid or lat/long graticule plus edge rulers on a canvas laid over the map. */
-import type maplibregl from 'maplibre-gl';
+import type * as maplibregl from 'maplibre-gl';
 import { forward as toMgrs } from 'mgrs';
 import { fmtDms, gridLabel, gridValues, pickDegStep, pickSpacing, utmConverter } from '../../../core/grid';
 

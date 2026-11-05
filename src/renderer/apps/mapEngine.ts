@@ -5,7 +5,11 @@
  *  - optional terrain (NAV/elevation/terrarium/{z}/{x}/{y}.png) for hillshade + elevation lookups,
  *  - MapProvider interface so other imagery (e.g. state-government aerial imagery) can be added later.
  */
-import maplibregl, { type StyleSpecification, type LayerSpecification } from 'maplibre-gl';
+import * as maplibregl from 'maplibre-gl';
+// MapLibre 6 runs its tile worker from a separate ES module file; Vite bundles it (with its shared chunk) here.
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+maplibregl.setWorkerUrl(workerUrl);
+import type { StyleSpecification, LayerSpecification } from 'maplibre-gl';
 import { PMTiles, Protocol, type Source, type RangeResponse } from 'pmtiles';
 import { layers as pmLayers, namedFlavor } from '@protomaps/basemaps';
 import geomagnetism from 'geomagnetism';

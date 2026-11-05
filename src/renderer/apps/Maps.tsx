@@ -1,9 +1,10 @@
+/// <reference types="geojson" />
 /**
  * Maps Offline + Weather: Explore and POIs (click = record POI), Weather (live/cached, GPS/sensor ready),
  * Routes (waypoints, stops, per-leg speeds, ETAs, terrain gain/descent), Map packs (imagery + street).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import maplibregl from 'maplibre-gl';
+import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { forward as toMgrs, toPoint as fromMgrs } from 'mgrs';
 import { AppFrame, type AppProps } from '../shell/AppFrame';

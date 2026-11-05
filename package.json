@@ -35,7 +35,7 @@
     "electron-builder": "^26.0.12",
     "esbuild": "^0.25.11",
     "geomagnetism": "^0.2.0",
-    "maplibre-gl": "^5.9.0",
+    "maplibre-gl": "^6.14.0",
     "mgrs": "^2.1.0",
     "pdfjs-dist": "^5.4.296",
     "pmtiles": "^4.3.0",

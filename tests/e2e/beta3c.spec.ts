@@ -100,7 +100,9 @@ test('Maps: GR grid + rulers, compass, click = POI, route stops/leg speed via ri
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'b3-maps-route.png') });
   await page.getByTestId('route-name').fill('RECON');
   await page.getByTestId('route-save').click();
-  const saved = JSON.parse(fs.readFileSync(path.join(e.pcDir, 'NAV', 'routes', 'RECON.json'), 'utf8'));
+  const routeFile = path.join(e.pcDir, 'NAV', 'routes', 'RECON.json');
+  await expect.poll(() => fs.existsSync(routeFile)).toBe(true);
+  const saved = JSON.parse(fs.readFileSync(routeFile, 'utf8'));
   expect(saved.vertices[1].stopMin).toBe(15);
   expect(saved.vertices[2].legSpeedKmh).toBe(2);
 

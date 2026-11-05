@@ -6,3 +6,5 @@ playwright-report/
 *.log
 *.exe
 release-downloader/
+mobile/node_modules/
+mobile/dist/
