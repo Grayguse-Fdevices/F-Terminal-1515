@@ -1,12 +1,17 @@
-# GrayGuse downloads
+# GrayGuse downloads – 26.1.1 (Milestone 2 – Field Tested)
 
-## Beta 4 (0.4.0-beta.4) – folder `beta4`
+| Folder | What it is |
+|---|---|
+| **Linux build** | GrayGuse F-TERMINAL 1515 26.1.1 – the field terminal: install bundle (`GRAYGUSE-INSTALL`) and the administrator's signing tools |
+| **Windows build** | GrayGuse Windows Test Environment 26.1.1-beta.6 (Beta 6) – training, testing and preparing map drives; not for field operations |
+| **Android app** | GrayGuse Terminal Lite 26.1.1 (includes the terminal overview that was FT1515) |
+| **Misc** | Owner's handbook, Terminal Lite user guide, peripheral software and download list |
+| Archive | Earlier releases (Beta 4, 1.1) |
 
-1. Open the **beta4** folder and download **every** file (click a file, then the **Download raw file** button ⤓ at the top right).
-   Put them all in one folder on the PC, for example `Downloads\GrayGuse-Beta4`.
-2. Double-click **JOIN-FILES.cmd**. It rebuilds
-   `GrayGuse-F-TERMINAL-0.4.0-beta.4-Setup-x64.exe` and `GrayGuse-Imagery-Downloader-0.4.0-beta.4-x64.exe`
-   and shows a check number to compare with `SHA256.txt` (same digits; upper/lower case does not matter).
-3. Run the Setup file to install GrayGuse. If Windows SmartScreen appears: **More info › Run anyway**.
+## How to download
 
-The parts exist because GitHub accepts files of up to 100 MB only. The handbook and the Lite & FT1515 user guide are the PDFs in the same folder.
+1. Open a folder and download **every** file in it (click a file, then **Download raw file** ⤓ at the top right) into one folder on the PC.
+2. Double-click **JOIN-FILES.cmd** where there is one. It rebuilds the large files from their `.partN` pieces (GitHub accepts files of up to 100 MB only) and shows check numbers to compare with `SHA256.txt`.
+3. Read the folder's `README.txt`.
+
+The Administration and Technician's Manual (OFFICIAL: SECRET) is not stored here.

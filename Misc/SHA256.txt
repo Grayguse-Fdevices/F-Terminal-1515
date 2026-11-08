@@ -1,0 +1,3 @@
+8d63d1d0080728debf3c4016412990bc139056e6da646e9140fc24f6e571b72a  GrayGuse-F-TERMINAL-1515-Owners-Handbook-26.1.1.pdf
+34e5eb109cc139d792770aae69e176bb63e6f3f1f2be4c54a73b4b4324ed0d67  GrayGuse-Terminal-Lite-User-Guide-26.1.1.pdf
+670390d94798fb87c71ede1956ff88fc50343b18923bd01756f27cd159ee06ea  GrayGuse-Peripheral-Software-26.1.1.zip
