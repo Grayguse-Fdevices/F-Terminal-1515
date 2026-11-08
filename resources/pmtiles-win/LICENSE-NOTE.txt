@@ -1,0 +1,2 @@
+go-pmtiles v1.31.2 (BSD-3-Clause, Protomaps LLC) – https://github.com/protomaps/go-pmtiles
+Built from source with Go (CGO disabled).

@@ -45,6 +45,9 @@ export async function signIn(page: Page, username = TEST_USER.username, password
 
 /** After the admin signs in, Beta 3 asks once to set up shared contacts – choose LATER (or set it up). */
 export async function dismissContactsSetup(page: Page, setUp = false) {
+  // 26.1.1: a fresh installation first shows the administrator's drive assignment page.
+  const drives = page.getByTestId('dialog-drives');
+  try { await drives.waitFor({ timeout: 4000 }); await page.getByTestId('drives-finish').click(); await expect(drives).toBeHidden(); } catch { /* not shown */ }
   const d = page.getByTestId('dialog-contacts-setup');
   try { await d.waitFor({ timeout: 4000 }); } catch { return; }
   if (setUp) { await page.getByTestId('contacts-setup-key').fill(TEST_USER.key); await page.getByTestId('contacts-setup-ok').click(); }

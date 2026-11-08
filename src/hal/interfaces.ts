@@ -37,6 +37,8 @@ export interface GpsFix { lat: number; lon: number; altM: number | null; accurac
 export interface GpsProvider {
   readonly info: AdapterInfo;
   current(): Promise<Reading<GpsFix>>;
+  /** GNSS satellite view (receivers that report it). */
+  sky?(): { connected: boolean; device: string | null; view: import('../core/gnss').SkyView };
 }
 
 export type LinkState = 'no-integration' | 'disconnected' | 'connecting' | 'connected';

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { useUi } from '../store';
 import { confirmZeroise, signOut } from '../fkeyDispatch';
+import { DriveSetup } from './DriveSetup';
 import type { PlatformInfo } from '../../core/ipcContract';
 import { ackAlert } from '../officeTimers';
 import { startSiren } from '../tones';
@@ -71,6 +72,7 @@ export function Overlays() {
           </div>
         </>
       )}
+      {screen === 'shell' && dialog === 'drives' && <DriveSetup />}
       {screen === 'shell' && dialog === 'contacts-setup' && (
         <div className="dialog-back" data-testid="dialog-contacts-setup">
           <div className="dialog" role="dialog" aria-label="Set up shared contacts">
@@ -137,7 +139,7 @@ function ZeroiseDialog({ signedIn, onCancel }: { signedIn: boolean; onCancel: ()
       <div className="dialog-back" data-testid="dialog-zeroise">
         <div className="dialog" role="alertdialog" aria-label="Zeroise">
           <h2 className="flash-red" data-testid="zeroise-label">ZEROISE</h2>
-          <p>Not available on the Windows beta before sign-in.</p>
+          <p>Not available in the Windows Test Environment before sign-in.</p>
           <div className="actions"><button className="btn" onClick={onCancel} autoFocus>CLOSE</button></div>
         </div>
       </div>
@@ -146,7 +148,7 @@ function ZeroiseDialog({ signedIn, onCancel }: { signedIn: boolean; onCancel: ()
   return (
     <div className="dialog-back" data-testid="dialog-zeroise">
       <div className="dialog" role="alertdialog" aria-label="Zeroise">
-        <h2 className="flash-red" data-testid="zeroise-label">{real ? 'ZEROISE – ERASE THIS TERMINAL' : 'ZEROISE – NOT ACTIVE IN BETA'}</h2>
+        <h2 className="flash-red" data-testid="zeroise-label">{real ? 'ZEROISE – ERASE THIS TERMINAL' : 'ZEROISE – NOT ACTIVE (TEST ENVIRONMENT)'}</h2>
         {real ? (
           <>
             <p><b>Destroys the disk-encryption keys. Every file on this terminal becomes permanently unreadable and it powers off.</b> It cannot be undone; the terminal must be reinstalled by a technician.</p>

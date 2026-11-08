@@ -30,7 +30,8 @@ export class LlmService {
   detect(): LlmStatus {
     if (this.proc) return this.status;
     const candidates = (process.env.GRAYGUSE_AI_PATHS ?? '').split(path.delimiter).filter(Boolean);
-    for (const r of this.ggfs.roots()) if (r.removable) candidates.push(path.join(r.path, AI_DIR));
+    // The drive assigned as G: AI MODEL is tried first.
+    for (const r of this.ggfs.roots().filter((x) => x.removable).sort((a, b) => Number(b.label.startsWith('G: ')) - Number(a.label.startsWith('G: ')))) candidates.push(path.join(r.path, AI_DIR));
     for (const dir of candidates) {
       const exe = ['llama-server.exe', 'llama-server'].map((n) => path.join(dir, 'runtime', n)).find((p) => fs.existsSync(p));
       if (!fs.existsSync(dir)) continue;

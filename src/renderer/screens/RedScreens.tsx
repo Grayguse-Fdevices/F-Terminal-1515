@@ -42,8 +42,11 @@ export function SignIn() {
       const pr = await api.prefs.get();
       applyScheme(pr.schemes.find((x) => x.id === pr.active) ?? null);
       s.set({ screen: 'shell' });
-      // Beta 3: the administrator sets up the shared contacts key once.
-      if (r.session.rights.includes('*') && !(await api.shared.status()).contacts) s.set({ dialog: 'contacts-setup' });
+      // Administrator: drive assignment once after installation, then the shared contacts key once.
+      if (r.session.rights.includes('*')) {
+        if ((await api.drives.state()).needed) s.set({ dialog: 'drives' });
+        else if (!(await api.shared.status()).contacts) s.set({ dialog: 'contacts-setup' });
+      }
       return;
     }
     playTone('error');

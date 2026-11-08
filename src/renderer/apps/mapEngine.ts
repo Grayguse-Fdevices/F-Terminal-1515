@@ -41,21 +41,27 @@ export interface MapProvider { id: string; label: string; available(): Promise<b
 
 const appBase = () => location.href.replace(/[^/]*$/, '');
 
-export interface MapData { packs: FsEntry[]; dem: { template: string; maxzoom: number } | null }
+export interface MapData { packs: FsEntry[]; dem: { template: string; maxzoom: number; dir: string } | null }
 
 export async function discoverMapData(): Promise<MapData> {
+  // GRAYGUSE PC/NAV and GRAYGUSE-MAPS on every removable drive (the F: MAPS drive on the terminal).
+  let dirs = { maps: [pcPath(GG.maps)], elevation: [pcPath(GG.elevation)] };
+  try { dirs = await api.maps.dataDirs(); } catch { /* older main */ }
   let packs: FsEntry[] = [];
-  try { packs = (await api.fs.list(pcPath(GG.maps))).filter((e) => e.ext === 'pmtiles').sort((a, b) => b.size - a.size); } catch { /* none */ }
+  for (const d of dirs.maps) { try { packs.push(...(await api.fs.list(d)).filter((e) => e.ext === 'pmtiles')); } catch { /* none */ } }
+  packs = packs.sort((a, b) => b.size - a.size);
   let dem: MapData['dem'] = null;
-  try {
-    const dir = joinPath(pcPath(GG.elevation), 'terrarium');
-    const meta = await api.fs.readText(joinPath(dir, 'meta.json'));
-    if (meta) {
+  for (const e of dirs.elevation) {
+    try {
+      const dir = joinPath(e, 'terrarium');
+      const meta = await api.fs.readText(joinPath(dir, 'meta.json'));
+      if (!meta) continue;
       const m = JSON.parse(meta) as { maxzoom?: number };
       const sep = dir.includes('\\') ? '\\' : '/';
-      dem = { template: `${fileUrl(dir + sep)}{z}/{x}/{y}.png`, maxzoom: Math.min(15, Math.max(1, Number(m.maxzoom) || 11)) };
-    }
-  } catch { /* none */ }
+      dem = { template: `${fileUrl(dir + sep)}{z}/{x}/{y}.png`, maxzoom: Math.min(15, Math.max(1, Number(m.maxzoom) || 11)), dir };
+      break;
+    } catch { /* none */ }
+  }
   return { packs, dem };
 }
 
@@ -148,7 +154,7 @@ export async function groundElevations(points: Array<{ lat: number; lon: number 
   const values: Array<number | null> = points.map(() => null);
   let source = 'UNAVAILABLE';
   if (data?.dem) {
-    const dir = joinPath(pcPath(GG.elevation), 'terrarium');
+    const dir = data.dem.dir;
     for (let i = 0; i < points.length; i++) {
       const { tx, ty, px, py } = tilePixel(points[i].lat, points[i].lon, data.dem.maxzoom);
       const img = await terrariumTile(dir, data.dem.maxzoom, tx, ty);

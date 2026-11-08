@@ -11,3 +11,5 @@ mobile/dist/
 resources/whisper-linux/*.bin
 release-linux/
 docs/handbook/GrayGuse-F-TERMINAL-1515-Administration-and-Technicians-Manual.pdf
+resources/pmtiles-linux/pmtiles
+resources/pmtiles-win/pmtiles.exe

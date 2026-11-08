@@ -16,7 +16,7 @@ export class AutoMounter {
   devices() { return this.last; }
 
   async tick() {
-    const r = await run('lsblk', ['-J', '-o', 'PATH,LABEL,FSTYPE,MOUNTPOINT,RM,TRAN,TYPE,SIZE']);
+    const r = await run('lsblk', ['-J', '-o', 'PATH,LABEL,FSTYPE,MOUNTPOINT,RM,TRAN,TYPE,SIZE,UUID']);
     if (r.code !== 0) return;
     const devs = parseLsblkRemovable(r.out);
     const present = new Set(devs.map((d) => d.path));

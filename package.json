@@ -1,7 +1,7 @@
 {
   "name": "grayguse",
   "productName": "GrayGuse",
-  "version": "1.1.0",
+  "version": "26.1.1",
   "description": "GrayGuse F-TERMINAL 1515",
   "private": true,
   "main": "dist/main/main.js",
@@ -16,10 +16,8 @@
     "test:e2e": "npm run build && playwright test",
     "dist:win": "npm run build && electron-builder --win portable --x64 && node scripts/build-installer.mjs",
     "icon": "node scripts/make-icon.mjs",
-    "build:downloader": "node scripts/build-downloader.mjs",
-    "dist:downloader": "node scripts/build-downloader.mjs && electron-builder --config electron-builder.downloader.json --win portable --x64",
-    "dist:linux": "npm run build && node scripts/fetch-linux-assets.mjs && electron-builder --linux deb --x64",
-    "dist:win:beta5": "npm run build && GG_VERSION=1.1.0-beta.5 electron-builder --win portable --x64 -c.extraMetadata.version=1.1.0-beta.5 && GG_VERSION=1.1.0-beta.5 node scripts/build-installer.mjs"
+    "dist:linux": "npm run build && node scripts/fetch-linux-assets.mjs && node scripts/build-pmtiles.mjs && electron-builder --linux deb --x64",
+    "dist:win:beta6": "npm run build && node scripts/build-pmtiles.mjs && GG_VERSION=26.1.1-beta.6 electron-builder --win portable --x64 -c.extraMetadata.version=26.1.1-beta.6 && GG_VERSION=26.1.1-beta.6 node scripts/build-installer.mjs"
   },
   "devDependencies": {
     "@fontsource-variable/inter": "^5.2.8",
@@ -46,6 +44,7 @@
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "resedit": "^2.0.3",
+    "satellite.js": "^6.0.2",
     "typescript": "^5.9.3",
     "vite": "^7.1.12",
     "vitest": "^3.2.4",
@@ -67,10 +66,6 @@
       {
         "from": "resources/fonts",
         "to": "fonts"
-      },
-      {
-        "from": "resources/map-pack",
-        "to": "map-pack"
       },
       {
         "from": "resources/icon.png",
@@ -105,6 +100,14 @@
         {
           "from": "resources/whisper",
           "to": "whisper"
+        },
+        {
+          "from": "resources/gps-win.ps1",
+          "to": "gps-win.ps1"
+        },
+        {
+          "from": "resources/pmtiles-win",
+          "to": "pmtiles"
         }
       ]
     },
@@ -131,6 +134,10 @@
         {
           "from": "resources/whisper-linux",
           "to": "whisper"
+        },
+        {
+          "from": "resources/pmtiles-linux",
+          "to": "pmtiles"
         }
       ]
     },

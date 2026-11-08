@@ -4,7 +4,6 @@ import type { AppId } from '../../core/apps';
 import type { AppProps } from '../shell/AppFrame';
 import { IconCamera, IconDrone, IconGlobe, IconMap, IconPerson, IconPlus, IconRadio, IconSatellite, IconSearch, IconText, type IconComponent } from '../components/icons';
 import { Landing } from './Landing';
-import { makePlaceholder } from './Placeholder';
 import { Coms } from './Coms';
 import { SysFunc } from './SysFunc';
 import { Office } from './Office';
@@ -14,6 +13,7 @@ import { ImageAnalyse } from './ImageAnalyse';
 import { Uav } from './Uav';
 import { Maps } from './Maps';
 import { Browser } from './Browser';
+import { SatSystem } from './SatSystem';
 
 export interface AppDef {
   id: AppId;
@@ -30,7 +30,7 @@ export interface AppDef {
 export const APPS: AppDef[] = [
   { id: 'uav', title: 'UAV Cockpit', Icon: IconDrone, fkey: 'F5', Component: Uav },
   { id: 'maps', title: 'Maps Offline + Weather', Icon: IconMap, fkey: 'F6', Component: Maps },
-  { id: 'sat', title: 'SatSystem', Icon: IconSatellite, Component: makePlaceholder('sat') },
+  { id: 'sat', title: 'SatSystem', Icon: IconSatellite, Component: SatSystem },
   { id: 'coms', title: 'Coms', Icon: IconRadio, Component: Coms },
   { id: 'image', title: 'Image Analyse', Icon: IconCamera, Component: ImageAnalyse },
   { id: 'lookup', title: 'Lookup', Icon: IconSearch, fkey: 'F7', Component: Lookup },

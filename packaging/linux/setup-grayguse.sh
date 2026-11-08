@@ -31,12 +31,15 @@ say "2/9 System packages"
 PKGS=(sudo cage keyd network-manager bluez rfkill pipewire pipewire-pulse wireplumber brightnessctl udisks2
       cryptsetup openssl jq nftables policykit-1 polkitd systemd-timesyncd locales kbd usbutils
       libgl1-mesa-dri libegl1 libgles2 fonts-liberation fonts-noto-core
-      firmware-iwlwifi firmware-sof-signed firmware-intel-graphics firmware-misc-nonfree firmware-realtek alsa-ucm-conf)
+      firmware-iwlwifi firmware-sof-signed firmware-intel-graphics firmware-misc-nonfree firmware-realtek alsa-ucm-conf
+      rtl-sdr dump1090-mutability)   # optional RTL-SDR peripheral (SatSystem: aircraft)
 for p in "${PKGS[@]}"; do
   if apt-cache show "$p" >/dev/null 2>&1; then echo "$p"; else warn "package $p not in this Debian release – skipped"; fi
 done > /tmp/gg-pkgs
 apt-get install -y --no-install-recommends $(cat /tmp/gg-pkgs)
 command -v cage >/dev/null || die "cage (kiosk compositor) did not install"
+# dump1090 is started by GrayGuse only when SatSystem asks for it – never as a background service.
+systemctl disable --now dump1090-mutability.service >/dev/null 2>&1 || true
 
 say "3/9 GrayGuse $(dpkg-deb -f "$DEB" Version)"
 apt-get install -y "$DEB"

@@ -30,7 +30,15 @@ export class GgFs {
     throw new Error('No writable location for GRAYGUSE PC');
   }
 
+  /** Drive-role names ("F: MAPS") for removable drives, set by the drive assignment. */
+  labeler: ((p: string) => string | null) | null = null;
+
   roots(): FsRoot[] {
+    const out = this.rawRoots();
+    return this.labeler ? out.map((r) => (r.removable ? { ...r, label: this.labeler!(r.path) ?? r.label } : r)) : out;
+  }
+
+  private rawRoots(): FsRoot[] {
     const out: FsRoot[] = [{ id: 'pc', label: 'GRAYGUSE PC', path: this.root, removable: false }];
     for (const p of (process.env.GRAYGUSE_EXTRA_ROOTS ?? '').split(path.delimiter).filter(Boolean)) {
       out.push({ id: `x:${p}`, label: path.basename(p).toUpperCase() || p, path: path.resolve(p), removable: true });
@@ -58,6 +66,12 @@ export class GgFs {
    * letters are removable; if the query failed every non-system letter is offered.
    */
   removableRoots(winDrives?: { letter: string; label: string }[] | null): FsRoot[] {
+    return this.rawRemovable(winDrives).sort((a, b) => {
+      const la = /^[A-Z]: /.test(a.label), lb = /^[A-Z]: /.test(b.label);
+      return la === lb ? a.label.localeCompare(b.label) : la ? -1 : 1;
+    });
+  }
+  private rawRemovable(winDrives?: { letter: string; label: string }[] | null): FsRoot[] {
     const all = this.roots().filter((r) => r.removable);
     if (process.platform !== 'win32' || !winDrives) return all;
     const byLetter = new Map(winDrives.map((d) => [d.letter.toUpperCase(), d.label]));

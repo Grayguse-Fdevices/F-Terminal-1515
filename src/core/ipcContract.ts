@@ -63,6 +63,20 @@ export interface UpdateFound {
   userSettings: Array<{ user: number; timeZone?: string }>; signature: 'valid' | 'invalid' | 'missing' | 'no-key'; applicable: boolean; reason: string;
 }
 
+export interface MapPackProgress { phase: 'idle' | 'lookup' | 'map' | 'terrain' | 'done' | 'error' | 'stopped'; detail: string; done: number; total: number; bytes: number }
+
+export interface DriveState {
+  needed: boolean; active: boolean;
+  roles: Array<{ role: 'ai' | 'image' | 'maps'; letter: string; title: string; use: string; assigned: { uuid: string; label: string } | null; present: boolean }>;
+  devices: Array<{ uuid: string; label: string; size: string; fstype: string; mounted: boolean }>;
+}
+
+export interface SatStatus {
+  gnss: { connected: boolean; device: string | null; view: import('./gnss').SkyView } | null;
+  gpsLabel: string;
+  sdr: import('../main/sdr').SdrState;
+}
+
 export interface GrayGuseApi {
   auth: {
     state(): Promise<AuthState>;
@@ -99,6 +113,21 @@ export interface GrayGuseApi {
     list(): Promise<PublicUser[]>;
     create(username: string, password: string, encryptionKey: string, adminEncryptionKey: string): Promise<ProvisionResponse>;
   };
+  /** First-start drive assignment (administrator). Windows Test Environment: shown, but assigning does nothing. */
+  drives: {
+    state(): Promise<DriveState>;
+    assign(role: 'ai' | 'image' | 'maps', uuid: string | null): Promise<DriveState>;
+    finish(): Promise<DriveState>;
+  };
+  /** SatSystem: GNSS satellites from the USB GPS receiver, optional RTL-SDR decoders. */
+  sat: {
+    status(): Promise<SatStatus>;
+    sdrStart(mode: 'adsb' | 'ais' | 'wxsat'): Promise<{ ok: boolean; detail: string }>;
+    sdrStop(): Promise<{ ok: boolean; detail: string }>;
+    tleUpdate(): Promise<{ ok: boolean; detail: string }>;
+    schedulePass(): Promise<{ ok: boolean; detail: string }>;
+    onChanged(cb: () => void): () => void;
+  };
   /** Administrator: signed USB updates, terminal record, maintenance console (Linux terminal). */
   maint: {
     info(): Promise<MaintInfo>;
@@ -123,6 +152,13 @@ export interface GrayGuseApi {
     imageryDownload(o: { areas: Array<'REGION' | 'BASE'>; test: boolean; update: boolean }): Promise<void>;
     imageryStop(): Promise<void>;
     onImageryProgress(cb: (p: ImageryProgress) => void): () => void;
+    /** Built-in map installer (administrator). */
+    packTargets(): Promise<{ targets: Array<{ path: string; label: string; pc: boolean }>; preferred: string; areas: import('./mapAreas').MapArea[] }>;
+    packRun(job: { area: string; bbox?: [number, number, number, number]; target: string; map: boolean; terrain: boolean; mapMaxZoom: number; terrainMaxZoom: number }): Promise<MapPackProgress>;
+    packStop(): Promise<void>;
+    packState(): Promise<MapPackProgress>;
+    onPackProgress(cb: (p: MapPackProgress) => void): () => void;
+    dataDirs(): Promise<{ maps: string[]; elevation: string[] }>;
     gps(): Promise<Reading<{ lat: number; lon: number; altM: number | null; accuracyM: number | null; at: number }>>;
     sensor(): Promise<Reading<{ pressureHpa: number | null; temperatureC: number | null; humidityPct: number | null; windKmh: number | null; windDirDeg: number | null; at: number }>>;
   };

@@ -14,6 +14,10 @@ import type { RadioSelection } from '../core/radio/common';
 import type { LlmMessage } from '../core/llm';
 import type { GpsProvider, SystemStatusProvider } from '../hal/interfaces';
 import { SerialGps } from '../hal/linux/serialGps';
+import { WindowsGps } from '../hal/windows/windowsGps';
+import { SdrReceiver, type SdrMode } from './sdr';
+import { MapPackBuilder, type MapPackJob } from './mappack';
+import { MAP_AREAS } from '../core/mapAreas';
 import { MockSatReceiver, MockUavLink, NoGps, NoWeatherSensor, SimulatedRadio, UnsupportedLeds } from '../hal/mock/mockDevices';
 import { runDownload, type AreasDoc } from './imagery/downloader';
 import type { ImageryInfo } from '../core/ipcContract';
@@ -30,6 +34,8 @@ import { UavLinkServer } from './uavlink/server';
 import { isLinuxTerminal, PassphraseGuard, runRoot, verifyDiskPassphrase, zeroiseDisk } from './linux/terminal';
 import { applyPackage, scanUpdates, setSystemTimeZone, terminalId, UPDATE_KEY } from './linux/updates';
 import { AutoMounter } from './linux/automount';
+import { DriveRoles } from './drives';
+import { DRIVE_ROLES, type DriveRole } from '../core/drives';
 import { SpeechService } from './speech';
 import { CompanionServer } from './companion/server';
 import type { KdeEvent } from './kdeconnect/service';
@@ -72,6 +78,9 @@ const linuxTerminal = isLinuxTerminal();
 const zeroGuard = new PassphraseGuard();
 /** Removable media on the kiosk (no desktop automounter). */
 const autoMount = linuxTerminal ? new AutoMounter((m) => log.info(`usb: ${m}`), () => win?.webContents.send('gg:removable-changed')) : null;
+/** Drive roles (G: AI · D: IMAGE ANALYSE · F: MAPS), assigned once after installation. */
+const driveRoles = new DriveRoles(path.join(paths.data, 'drives.json'),
+  () => (autoMount?.devices() ?? []).map((d) => ({ uuid: d.uuid, label: d.label, size: d.size, mount: d.mountpoint, fstype: d.fstype })));
 /** Terminal-side record of applied signed updates and per-user settings they set (e.g. time zone). */
 interface TerminalState { applied: string[]; userTimeZones: Record<string, string> }
 let termState: TerminalState = { applied: [], userTimeZones: {} };
@@ -105,7 +114,20 @@ const radio = new SimulatedRadio();
 const sat = new MockSatReceiver();
 const leds = new UnsupportedLeds();
 const serialGps = linuxTerminal ? new SerialGps((m) => log.info(m)) : null;
-const gps: GpsProvider = serialGps ?? new NoGps();
+const winGps = process.platform === 'win32' ? new WindowsGps(resourcePath('gps-win.ps1'), (m) => log.info(m)) : null;
+const gps: GpsProvider = serialGps ?? winGps ?? new NoGps();
+/** Built-in map installer (administrator): street map + terrain packs. */
+const mapPack = new MapPackBuilder({
+  pmtilesExe: () => { const p = process.env.GRAYGUSE_PMTILES ?? resourcePath(path.join('pmtiles', process.platform === 'win32' ? 'pmtiles.exe' : 'pmtiles')); return fs.existsSync(p) ? p : null; },
+  fetch: (url, init) => { if (comsKill.killed) throw new Error('COMS KILLED (F3)'); return net.fetch(url, init as never); },
+  log: (m) => log.info(`map installer: ${m}`), progress: (p) => win?.webContents.send('gg:mappack-progress', p), pcRoot: () => ggfs.root,
+});
+/** Optional RTL-SDR (aircraft, ships, weather-satellite pictures) for SatSystem. */
+const sdr = new SdrReceiver({
+  pcRoot: () => ggfs.root, log: (m) => log.info(m), changed: () => win?.webContents.send('gg:sat-changed'),
+  position: () => { const v = gps.sky?.().view; return v && v.lat !== null && v.lon !== null ? { lat: v.lat, lon: v.lon, altM: v.altM ?? 0 } : null; },
+  fetchText: async (url) => { if (comsKill.killed) throw new Error('COMS KILLED (F3)'); const r = await net.fetch(url); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text(); },
+});
 const weatherSensor = new NoWeatherSensor();
 let imageryCtl: AbortController | null = null;
 const comsKill = new ComsKill();
@@ -218,7 +240,7 @@ function createWindow() {
     minWidth: 1024, minHeight: 640,
     backgroundColor: '#000000',
     show: false,
-    title: 'GrayGuse F-TERMINAL 1515',
+    title: process.platform === 'win32' ? 'GrayGuse Windows Test Environment' : 'GrayGuse F-TERMINAL 1515',
     icon: resourcePath('icon.png'),
     autoHideMenuBar: true,
     kiosk: !windowed,
@@ -285,7 +307,7 @@ async function setComsKilled(killed: boolean): Promise<ComsKillResult> {
   if (killed && !killState) {
     comsKill.set(true);
     const st: KillState = { isolated: false, wifiRadio: false, wifiProfile: null, bt: false, kde: kde.running, signal: signal.state().running };
-    kde.stop(); signal.stop(); imageryCtl?.abort();
+    kde.stop(); signal.stop(); imageryCtl?.abort(); mapPack.stop();
     companion.stop();
     if (uavLink.state().listening) { uavLink.stop(); details.push('UAV LINK CUT – AIRCRAFT FOLLOWS ITS LINK-LOSS SETTING'); }
     await radio.disconnect(); await uav.disconnect(); await sat.disconnect();
@@ -389,7 +411,7 @@ function registerIpc() {
 
   // ---- system
   ipcMain.handle('sys:snapshot', () => status.snapshot());
-  ipcMain.handle('sys:adapters', () => ({ status: status.info.label, uav: uav.info.label, radio: radio.info.label, sat: sat.info.label, platform: process.platform, pcRoot: ggfs.root, beta: true }));
+  ipcMain.handle('sys:adapters', () => ({ status: status.info.label, uav: uav.info.label, radio: radio.info.label, sat: sat.info.label, platform: process.platform, pcRoot: ggfs.root, beta: !linuxTerminal }));
   ipcMain.handle('sys:applyNight', async () => {
     const snap = await status.snapshot();
     let brightness = 'BRIGHTNESS N/A';
@@ -496,6 +518,23 @@ function registerIpc() {
   const requireAdmin = () => { const s = requireSession(); if (!users.isAdmin(s.userNumber)) throw new Error('ADMIN ONLY'); return s; };
   ipcMain.handle('users:list', () => { requireAdmin(); return users.listUsers(); });
 
+  // ---- drive assignment (first start after installation; administrator / technician)
+  const driveState = () => ({
+    needed: !driveRoles.cfg.done, active: linuxTerminal || !!process.env.GRAYGUSE_TEST_DRIVES,
+    roles: DRIVE_ROLES.map((r) => ({ ...r, assigned: driveRoles.cfg.roles[r.role], present: !!driveRoles.mountOf(r.role) })),
+    devices: driveRoles.list().map((d) => ({ uuid: d.uuid, label: d.label, size: d.size, fstype: d.fstype, mounted: !!d.mount })),
+  });
+  ipcMain.handle('drives:state', async () => { requireAdmin(); if (autoMount) await autoMount.tick(); return driveState(); });
+  ipcMain.handle('drives:assign', async (_e, role: DriveRole, uuid: string | null) => {
+    requireAdmin();
+    if (!linuxTerminal && !process.env.GRAYGUSE_TEST_DRIVES) return driveState(); // Windows: letters belong to Windows – nothing changes
+    if (!DRIVE_ROLES.some((r) => r.role === role)) throw new Error('UNKNOWN ROLE');
+    await driveRoles.assign(role, uuid ? String(uuid) : null);
+    log.info(`drive role ${role} → ${uuid ? 'assigned' : 'cleared'}`);
+    return driveState();
+  });
+  ipcMain.handle('drives:finish', async () => { requireAdmin(); await driveRoles.finish(); log.info('drive assignment completed'); return driveState(); });
+
   // ---- maintenance (admin only; real on the Linux terminal)
   const updateCtx = () => ({ version: app.getVersion(), applied: termState.applied });
   ipcMain.handle('maint:info', async () => {
@@ -588,10 +627,19 @@ function registerIpc() {
     walk((geo as { coordinates?: unknown })?.coordinates);
     return b;
   };
+  /** Imagery folder: the one chosen, else NSW-IMAGERY found on a GRAYGUSE-MAPS drive (F: MAPS first). */
+  const effectiveImageryDir = (): string => {
+    if (settings.imageryDir && fs.existsSync(settings.imageryDir)) return settings.imageryDir;
+    for (const r of ggfs.removableRoots()) {
+      const c = path.join(r.path, 'GRAYGUSE-MAPS', 'NSW-IMAGERY');
+      if (fs.existsSync(path.join(c, 'tiles'))) return c;
+    }
+    return settings.imageryDir;
+  };
   const imageryInfo = async (): Promise<ImageryInfo> => {
     const d = areasDoc();
     const cov = d.coverage as { base?: unknown; region?: unknown };
-    const dir = settings.imageryDir;
+    const dir = effectiveImageryDir();
     let meta: { updatedAt?: string } | null = null;
     try { meta = dir ? JSON.parse(await fs.promises.readFile(path.join(dir, 'meta.json'), 'utf8')) : null; } catch { meta = null; }
     let present = false;
@@ -612,6 +660,7 @@ function registerIpc() {
   }));
   ipcMain.handle('maps:setImageryDir', authed((d: string) => setImageryDir(String(d).trim())));
   ipcMain.handle('maps:imageryDownload', authed(async (o: { areas: Array<'REGION' | 'BASE'>; test: boolean; update: boolean }) => {
+    requireAdmin();
     if (imageryCtl) return;
     if (!settings.imageryDir) throw new Error('CHOOSE A FOLDER FIRST');
     if (comsKill.killed) throw new Error('COMS KILLED (F3)');
@@ -628,8 +677,43 @@ function registerIpc() {
     } finally { powerSaveBlocker.stop(blocker); imageryCtl = null; }
   }));
   ipcMain.handle('maps:imageryStop', () => imageryCtl?.abort());
+
+  // ---- built-in map installer (administrator): where packs can go, run, stop
+  const packTargets = () => {
+    const removable = ggfs.removableRoots();
+    const out = [...removable.map((r) => ({ path: r.path, label: r.label, pc: false })), { path: ggfs.root, label: 'GRAYGUSE PC (small areas only)', pc: true }];
+    const f = out.findIndex((t) => t.label.startsWith('F: '));
+    return { targets: out, preferred: out[f >= 0 ? f : 0].path, areas: MAP_AREAS };
+  };
+  ipcMain.handle('maps:packTargets', async () => { requireAdmin(); if (autoMount) await autoMount.tick(); return packTargets(); });
+  ipcMain.handle('maps:packRun', async (_e, j: MapPackJob) => {
+    requireAdmin();
+    if (comsKill.killed) throw new Error('COMS KILLED (F3) – RESTORE THE NETWORK FIRST');
+    const t = packTargets().targets.find((x) => path.resolve(x.path) === path.resolve(String(j?.target)));
+    if (!t) throw new Error('CHOOSE WHERE TO SAVE THE MAPS');
+    const job: MapPackJob = { area: String(j.area), bbox: Array.isArray(j.bbox) && j.bbox.length === 4 && j.bbox.every(Number.isFinite) ? j.bbox : undefined, target: t.path, map: !!j.map, terrain: !!j.terrain,
+      mapMaxZoom: Math.min(15, Math.max(6, Math.round(Number(j.mapMaxZoom) || 15))), terrainMaxZoom: Math.min(12, Math.max(6, Math.round(Number(j.terrainMaxZoom) || 11))) };
+    const blocker = powerSaveBlocker.start('prevent-app-suspension');
+    try { return await mapPack.run(job); } finally { powerSaveBlocker.stop(blocker); }
+  });
+  ipcMain.handle('maps:packStop', () => { requireAdmin(); mapPack.stop(); });
+  ipcMain.handle('maps:packState', authed(() => mapPack.state));
+  /** Where map packs and terrain are read from: GRAYGUSE PC/NAV and GRAYGUSE-MAPS on every removable drive. */
+  ipcMain.handle('maps:dataDirs', authed(() => {
+    const dirs = [path.join(ggfs.root, 'NAV'), ...ggfs.removableRoots().map((r) => path.join(r.path, 'GRAYGUSE-MAPS')).filter((d) => fs.existsSync(d))];
+    return { maps: dirs.map((d) => path.join(d, 'maps')), elevation: dirs.map((d) => path.join(d, 'elevation')) };
+  }));
   ipcMain.handle('maps:gps', authed(() => gps.current()));
   ipcMain.handle('maps:sensor', authed(() => weatherSensor.current()));
+
+  // ---- SatSystem: GNSS satellites (USB GPS) + optional RTL-SDR
+  ipcMain.handle('sat:status', authed(async () => ({
+    gnss: gps.sky ? gps.sky() : null, gpsLabel: gps.info.label, sdr: await sdr.status(),
+  })));
+  ipcMain.handle('sat:sdrStart', authed((m: SdrMode) => (['adsb', 'ais', 'wxsat'].includes(m) ? sdr.start(m) : { ok: false, detail: 'UNKNOWN MODE' })));
+  ipcMain.handle('sat:sdrStop', authed(() => { sdr.stop(); sdr.cancelSchedule(); return { ok: true, detail: 'STOPPED' }; }));
+  ipcMain.handle('sat:tleUpdate', authed(() => sdr.updateTles()));
+  ipcMain.handle('sat:schedulePass', authed(() => sdr.scheduleNextPass()));
 
   // ---- network control (WLAN / Ethernet / Bluetooth / isolation)
   ipcMain.handle('net:supported', authed(() => ({ supported: network.supported, label: network.label })));
@@ -817,16 +901,6 @@ function registerIpc() {
   ipcMain.on('log', (_e, level: 'info' | 'warn' | 'error', message: string) => log.write(level, `[ui] ${String(message)}`));
 }
 
-/** Places the map-pack builder into GRAYGUSE PC/NAV/maps (never overwrites user files). */
-async function installMapPackTools() {
-  const dest = ggfs.pc('NAV/maps');
-  for (const f of ['BUILD-MAP-PACK.ps1', 'BUILD-MAP-PACK.cmd', 'README.txt']) {
-    const target = path.join(dest, f);
-    try { await fs.promises.copyFile(resourcePath(path.join('map-pack', f)), target, fs.constants.COPYFILE_EXCL); }
-    catch (e) { if ((e as NodeJS.ErrnoException).code !== 'EEXIST') log.warn(`map-pack tool ${f}: ${String(e)}`); }
-  }
-}
-
 app.whenReady().then(async () => {
   let startupError: unknown = null;
   try {
@@ -838,7 +912,6 @@ app.whenReady().then(async () => {
     if (s.status === 'corrupt') log.warn('settings.json corrupt – defaults used');
     try {
       log.info(`GRAYGUSE PC at ${await ggfs.init((m) => log.warn(m))}`);
-      await installMapPackTools();
     } catch (e) { log.error(String(e)); }
 
     installProtocols(path.join(__dirname, '../renderer'), ggfs, () => settings.imageryDir);
@@ -849,6 +922,8 @@ app.whenReady().then(async () => {
       // Browser tabs (<webview>) get their own handler (BrowserHost): link → new tab, scripted pop-ups blocked.
       if (wc.getType() !== 'webview') wc.setWindowOpenHandler(() => ({ action: 'deny' }));
     });
+    driveRoles.load();
+    if (linuxTerminal || process.env.GRAYGUSE_TEST_DRIVES) ggfs.labeler = (p) => driveRoles.labelFor(p);
     if (linuxTerminal) {
       const t = await loadJson(termStatePath(), (v): v is TerminalState => typeof v === 'object' && v !== null && Array.isArray((v as TerminalState).applied));
       if (t.status === 'ok') termState = { applied: t.data.applied.filter((x) => typeof x === 'string'), userTimeZones: typeof t.data.userTimeZones === 'object' && t.data.userTimeZones ? t.data.userTimeZones : {} };
@@ -857,6 +932,7 @@ app.whenReady().then(async () => {
       void applyUserTimeZone(null);
       log.info(`Linux terminal ${terminalId()}`);
     }
+    winGps?.start();
     registerIpc();
   } catch (e) {
     startupError = e;
@@ -877,6 +953,8 @@ app.on('will-quit', () => {
   netHelper?.dispose();
   autoMount?.stop();
   serialGps?.stop();
+  winGps?.stop();
+  sdr.dispose();
   log.info('GrayGuse shut down');
   log.close();
 });

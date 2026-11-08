@@ -8,6 +8,7 @@ import path from 'node:path';
 import type { AdapterInfo, GpsFix, GpsProvider } from '../interfaces';
 import type { Reading } from '../../core/status';
 import { NmeaReader } from '../../core/nmea';
+import { SkyTracker, type SkyView } from '../../core/gnss';
 import { run } from './exec';
 
 const BY_ID = '/dev/serial/by-id';
@@ -22,6 +23,7 @@ export function findGpsDevice(dir = BY_ID): string | null {
 export class SerialGps implements GpsProvider {
   readonly info: AdapterInfo = { kind: 'hardware', label: 'USB GPS RECEIVER (NMEA)' };
   private reader = new NmeaReader();
+  private tracker = new SkyTracker();
   private stream: fs.ReadStream | null = null;
   private dev: string | null = null;
   private buf = '';
@@ -51,7 +53,12 @@ export class SerialGps implements GpsProvider {
     this.buf += text;
     const lines = this.buf.split(/\r?\n/); this.buf = lines.pop() ?? '';
     if (this.buf.length > 1024) this.buf = '';
-    for (const l of lines) this.reader.line(l);
+    for (const l of lines) { this.reader.line(l); this.tracker.line(l); }
+  }
+
+  /** Satellites in view for SatSystem (null when no receiver has ever been read). */
+  sky(): { connected: boolean; device: string | null; view: SkyView } {
+    return { connected: !!this.stream || Date.now() - this.tracker.view.updatedAt < 10_000, device: this.dev ? path.basename(this.dev) : null, view: this.tracker.view };
   }
 
   async current(): Promise<Reading<GpsFix>> {

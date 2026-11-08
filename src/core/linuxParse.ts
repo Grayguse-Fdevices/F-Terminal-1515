@@ -94,15 +94,15 @@ export function parseRfkill(json: string): Array<{ type: string; soft: boolean; 
   } catch { return []; }
 }
 
-export interface BlockDev { path: string; label: string; fstype: string; mountpoint: string | null; removable: boolean; size: string }
-/** `lsblk -J -o PATH,LABEL,FSTYPE,MOUNTPOINT,RM,TRAN,TYPE,SIZE` → mountable partitions on removable media (USB, SD). */
+export interface BlockDev { path: string; label: string; fstype: string; mountpoint: string | null; removable: boolean; size: string; uuid: string }
+/** `lsblk -J -o PATH,LABEL,FSTYPE,MOUNTPOINT,RM,TRAN,TYPE,SIZE,UUID` → mountable partitions on removable media (USB, SD). */
 export function parseLsblkRemovable(json: string): BlockDev[] {
   const out: BlockDev[] = [];
   const walk = (devs: Array<Record<string, unknown>>, parentRemovable: boolean) => {
     for (const d of devs) {
       const removable = parentRemovable || d.rm === true || d.rm === '1' || d.tran === 'usb' || /^\/dev\/mmcblk[1-9]/.test(String(d.path ?? ''));
       if (removable && d.fstype && d.fstype !== 'crypto_LUKS' && d.fstype !== 'swap' && (d.type === 'part' || d.type === 'disk')) {
-        out.push({ path: String(d.path), label: String(d.label ?? ''), fstype: String(d.fstype), mountpoint: (d.mountpoint as string | null) ?? null, removable: true, size: String(d.size ?? '') });
+        out.push({ path: String(d.path), label: String(d.label ?? ''), fstype: String(d.fstype), mountpoint: (d.mountpoint as string | null) ?? null, removable: true, size: String(d.size ?? ''), uuid: String(d.uuid ?? '') });
       }
       if (Array.isArray(d.children)) walk(d.children as Array<Record<string, unknown>>, removable);
     }

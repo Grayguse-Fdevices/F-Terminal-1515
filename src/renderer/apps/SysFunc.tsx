@@ -213,7 +213,7 @@ export function SysFunc({ slots, active }: AppProps) {
       <h1><IconPerson />System information</h1>
       {info && (
         <div className="sys-grid">
-          <span>GrayGuse</span><b>{info.version}</b>
+          <span>GrayGuse</span><b data-testid="sys-edition">{linux ? `F-TERMINAL 1515 ${info.version} – Milestone 2 (Field Tested)` : /beta/.test(info.version) ? `Windows Test Environment ${info.version} – not for field operations` : info.version}</b>
           <span>Operating system</span><b>{info.platform} {info.osRelease}</b>
           <span>Processor</span><b>{info.cpu} · {info.cores} threads</b>
           <span>Memory</span><b>{gb(info.ramFree)} free of {gb(info.ramTotal)}</b>

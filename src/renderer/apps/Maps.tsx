@@ -20,6 +20,7 @@ import { SEC_OFFICIAL } from '../../core/security';
 import { fmtHhmm, fmtHhmmUtc } from '../../core/time';
 import { elevUnit, fmtDist, fmtDuration, fmtElev, fmtPrecip, fmtPressure, fmtTemp, fmtVis, fmtWind, fromElev, fromSpeed, speedUnit, toElev, toSpeed } from '../../core/units';
 import type { ImageryInfo, ImageryProgress } from '../../core/ipcContract';
+import { MapPacks } from './maps/MapPacks';
 import { addOverlays, applyImagery, buildStyle, declinationAt, discoverMapData, groundElevations, type ImageryLayerInfo, type MapData } from './mapEngine';
 import { drawGrid, type GridMode } from './maps/gridOverlay';
 import { Compass } from './maps/Compass';
@@ -46,7 +47,6 @@ function parseLocation(s: string): { lat: number; lon: number } | null {
   try { const [lon, lat] = fromMgrs(t.replace(/\s+/g, '').toUpperCase()); if (Number.isFinite(lat)) return { lat, lon }; } catch { /* not MGRS */ }
   return null;
 }
-const fmtB = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(2)} GB` : `${(b / 1e6).toFixed(1)} MB`);
 
 export function Maps({ slots, active }: AppProps) {
   const [view, setView] = useState<View>('home');
@@ -434,32 +434,8 @@ export function Maps({ slots, active }: AppProps) {
   );
 
   const packsMain = (
-    <div className="main-body" data-testid="maps-packs">
-      <SubHeader back="MAPS" onBack={() => setView('home')} title="Map packs" />
-      <h3>NSW aerial imagery</h3>
-      <div className="row">
-        <input className="field" style={{ width: '44rem' }} defaultValue={imagery?.dir ?? ''} key={imagery?.dir} placeholder="Folder, e.g. D:\GRAYGUSE MAPS\nsw-imagery"
-          onBlur={async (e) => { if (e.target.value.trim() !== (imagery?.dir ?? '')) setImagery(await api.maps.setImageryDir(e.target.value)); }} data-testid="img-dir" />
-        <button className="btn" onClick={async () => setImagery(await api.maps.chooseImageryDir())}>BROWSE…</button>
-      </div>
-      <p data-testid="img-status">{!imagery?.configured ? 'NO FOLDER SET' : imagery.present ? `PACK FOUND · updated ${imagery.updatedAt?.slice(0, 10) ?? 'unknown'}` : 'NO TILES IN THIS FOLDER YET'}{imagery?.present && ' · restart Maps view to apply a new folder'}</p>
-      <ul className="small">{imagery?.areas.map((a) => <li key={a.name}>{a.name === 'REGION' ? 'High detail (Grafton → border)' : 'Base (NSW, 250 km inland)'} · {a.detail} · {a.tiles.toLocaleString()} tiles</li>)}</ul>
-      <div className="row">
-        <button className="btn" disabled={!imagery?.configured || prog?.phase === 'running'} onClick={() => void api.maps.imageryDownload({ areas: ['REGION', 'BASE'], test: true, update: false }).catch((e) => toast(String(e), 'warn'))}>TEST</button>
-        <button className="btn sel" disabled={!imagery?.configured || prog?.phase === 'running'} data-testid="img-download" onClick={() => void api.maps.imageryDownload({ areas: ['REGION', 'BASE'], test: false, update: false }).then(async () => setImagery(await api.maps.imagery())).catch((e) => toast(String(e), 'warn'))}>DOWNLOAD / RESUME</button>
-        <button className="btn" disabled={!imagery?.configured || prog?.phase === 'running'} onClick={() => void api.maps.imageryDownload({ areas: ['REGION', 'BASE'], test: false, update: true }).catch((e) => toast(String(e), 'warn'))}>UPDATE (&gt;180 DAYS)</button>
-        <button className="btn" disabled={prog?.phase !== 'running'} onClick={() => void api.maps.imageryStop()}>STOP</button>
-      </div>
-      {prog && (
-        <div className="img-prog" data-testid="img-progress">
-          <div className="bar"><i style={{ width: `${prog.total ? (prog.processed / prog.total) * 100 : 0}%` }} /></div>
-          <span>{prog.message} · {prog.processed.toLocaleString()} / {prog.total.toLocaleString()} · {fmtB(prog.bytes)} · {prog.rate.toFixed(1)} tiles/s · {prog.mode} {prog.parallel}×</span>
-        </div>
-      )}
-      <h3>Street map (NSW + QLD)</h3>
-      <p>{data?.packs.length ? `INSTALLED: ${data.packs.map((p) => p.name).join(', ')}` : 'NOT INSTALLED – run GRAYGUSE PC › NAV › maps › BUILD-MAP-PACK.cmd while online.'}</p>
-      <p className="small c-grey">Imagery: {imagery?.attribution ?? '© State of New South Wales (Spatial Services)'} · CC BY 4.0. Shown instead of the street map within NSW from zoom 11; QLD stays street map.</p>
-    </div>
+    <MapPacks onBack={() => setView('home')} imagery={imagery} setImagery={setImagery} prog={prog} data={data}
+      viewBbox={() => { const b = mapRef.current?.getBounds(); return b ? [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()] : null; }} />
   );
 
   const showMap = view === 'explore' || view === 'routes';
