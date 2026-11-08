@@ -36,7 +36,7 @@ export class LlmService {
       if (!fs.existsSync(dir)) continue;
       let models: string[] = [];
       try { models = fs.readdirSync(path.join(dir, 'models')).filter((n) => n.toLowerCase().endsWith('.gguf')).sort(); } catch { /* none */ }
-      if (!exe) { this.set({ phase: 'error', mediaPath: dir, runtime: null, models, model: null, detail: 'AI MEDIA FOUND – runtime\\llama-server.exe MISSING' }); return this.status; }
+      if (!exe) { this.set({ phase: 'error', mediaPath: dir, runtime: null, models, model: null, detail: process.platform === 'win32' ? 'AI MEDIA FOUND – runtime\\llama-server.exe MISSING' : 'AI MEDIA FOUND – runtime/llama-server MISSING' }); return this.status; }
       if (!models.length) { this.set({ phase: 'error', mediaPath: dir, runtime: exe, models, model: null, detail: 'AI MEDIA FOUND – NO .gguf MODEL IN models\\' }); return this.status; }
       this.set({ phase: 'ready', mediaPath: dir, runtime: exe, models, model: this.status.model && models.includes(this.status.model) ? this.status.model : models[0], detail: 'AI MEDIA READY' });
       return this.status;
@@ -54,9 +54,8 @@ export class LlmService {
     this.stderrTail = '';
     this.set({ phase: 'starting', model, detail: 'LOADING MODEL…' });
     try {
-      const p = spawn(st.runtime, ['-m', modelPath, '--host', '127.0.0.1', '--port', String(PORT), '-c', '8192'], {
-        cwd: path.dirname(st.runtime), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
-      });
+      const [cmd, argv, env] = runtimeCommand(st.runtime, ['-m', modelPath, '--host', '127.0.0.1', '--port', String(PORT), '-c', '8192']);
+      const p = spawn(cmd, argv, { cwd: path.dirname(st.runtime), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env });
       this.proc = p;
       const tail = (d: Buffer) => { this.stderrTail = (this.stderrTail + d.toString()).slice(-2000); };
       p.stdout?.on('data', tail); p.stderr?.on('data', tail);
@@ -144,4 +143,18 @@ export class LlmService {
   }
 
   abort(id: number) { this.active.get(id)?.(); }
+}
+
+/**
+ * How to start llama-server. Linux: the runtime's own libraries are found beside it (LD_LIBRARY_PATH); on a FAT32/exFAT
+ * USB stick udisks marks files non-executable, so the runtime is started through the system loader instead – it still
+ * runs from the stick and nothing is copied to the terminal.
+ */
+export function runtimeCommand(exe: string, args: string[], platform = process.platform): [string, string[], NodeJS.ProcessEnv] {
+  if (platform !== 'linux') return [exe, args, process.env];
+  const env = { ...process.env, LD_LIBRARY_PATH: [path.dirname(exe), process.env.LD_LIBRARY_PATH].filter(Boolean).join(':') };
+  let executable = true;
+  try { fs.accessSync(exe, fs.constants.X_OK); } catch { executable = false; }
+  const loader = ['/lib64/ld-linux-x86-64.so.2', '/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2'].find((l) => fs.existsSync(l));
+  return executable || !loader ? [exe, args, env] : [loader, [exe, ...args], env];
 }

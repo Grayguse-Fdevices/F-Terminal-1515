@@ -5,7 +5,7 @@ import json, os, re, shutil, subprocess, sys
 
 HB = os.path.dirname(os.path.abspath(__file__))
 IMG = os.path.join(HB, "img")
-SN = "GG-1515-W3B-000001"
+SN = "GG-1515-L11-000001"
 ARN = "ARN 1515-0301-GG"
 NSN = "7010-66-151-5153"
 WEB = "www.grayguse-fdevices.com.au"
@@ -30,7 +30,7 @@ def ul(*items):
     return "<ul>" + "".join(f"<li>{i}</li>" for i in items) + "</ul>"
 
 def kbd(k):
-    return f'<span class="kbd{" red" if k in ("F12", "ZEROISE") else ""}">{k}</span>'
+    return f'<span class="kbd{" red" if k in ("F10", "ZEROISE") else ""}">{k}</span>'
 
 CSS = """
 @page { size: A4; margin: 22mm 17mm 20mm 17mm; }
@@ -82,7 +82,8 @@ pre { font-family: 'Liberation Mono', 'Courier New', monospace; font-size: 8.5pt
 
 class Manual:
     """One manual: sections (id, title, html); ids containing '-' are sub-sections (h2, indented in contents)."""
-    def __init__(self, name, cover_title, cover_sub, header_title, version, issue, plate, cover_ids, back_line, filename):
+    def __init__(self, name, cover_title, cover_sub, header_title, version, issue, plate, cover_ids, back_line, filename, marking=""):
+        self.marking = marking
         self.name, self.cover_title, self.cover_sub, self.header_title = name, cover_title, cover_sub, header_title
         self.version, self.issue, self.plate, self.cover_ids, self.back_line, self.filename = version, issue, plate, cover_ids, back_line, filename
         self.S = []
@@ -118,13 +119,15 @@ class Manual:
 .id {{ position:absolute; left:18mm; bottom:34mm; font-size:10pt; line-height:1.7; color:#ddd; }}
 .id b {{ color:#fff; display:inline-block; width:22mm; }}
 .foot {{ position:absolute; left:18mm; right:18mm; bottom:14mm; font-size:9pt; color:#aaa; display:flex; justify-content:space-between; border-top:0.3mm solid #444; padding-top:3mm; }}
+.mark {{ position:absolute; left:0; right:0; top:16mm; text-align:center; font-size:20pt; font-weight:700; color:#fff; background:#e00000; padding:3mm 0; letter-spacing:0.12em; }}
 .lang {{ position:absolute; right:18mm; bottom:34mm; text-align:right; font-size:10pt; color:#ddd; line-height:1.7; }}
 </style></head><body><div class="c"><div class="bar"></div>
 <img class="logo" src="file://{IMG}/grayguse-logo-white-transparent.png">
-<div class="t1">{self.cover_title}</div><div class="t2">{self.cover_sub}</div><div class="rule"></div>
+<div class="t1"{' style="font-size:23pt;top:118mm;width:174mm;line-height:1.15"' if len(self.cover_title) > 26 else ''}>{self.cover_title}</div><div class="t2"{' style="top:142mm"' if len(self.cover_title) > 26 else ''}>{self.cover_sub}</div><div class="rule"{' style="top:153mm"' if len(self.cover_title) > 26 else ''}></div>
 <svg class="chev" viewBox="0 0 140 200"><polygon fill="#e00000" points="0,0 52,0 112,100 52,200 0,200 60,100"/></svg>
 <div class="id">{ids}</div>
 <div class="lang">English (AU)<br>{self.issue}</div>
+{f'<div class="mark">{self.marking}</div>' if self.marking else ''}
 <div class="foot"><span>{WEB}</span><span>Read all safety notices before use</span></div>
 </div></body></html>"""
 
@@ -144,10 +147,10 @@ class Manual:
 
     def header(self):
         return f"""<div style="font-family:Arial,'Liberation Sans',sans-serif;font-size:7.5pt;width:100%;margin:0 17mm;display:flex;justify-content:space-between;color:#444;border-bottom:0.3mm solid #e00000;padding-bottom:1.5mm">
-<span><b style="color:#000">GRAYGUSE</b> {self.header_title}</span><span>S/N {SN}</span></div>"""
+<span><b style="color:#000">GRAYGUSE</b> {self.header_title}</span>{f'<b style="color:#e00000">{self.marking}</b>' if self.marking else ''}<span>S/N {SN}</span></div>"""
     def footer(self):
         return f"""<div style="font-family:Arial,'Liberation Sans',sans-serif;font-size:7.5pt;width:100%;margin:0 17mm;display:flex;justify-content:space-between;color:#444">
-<span>{self.issue} · v{self.version}</span><span><b style="color:#000"><span class="pageNumber"></span></b></span><span>{WEB}</span></div>"""
+<span>{self.issue} · v{self.version}</span><span><b style="color:#000"><span class="pageNumber"></span></b></span>{f'<b style="color:#e00000">{self.marking}</b>' if self.marking else f'<span>{WEB}</span>'}</div>"""
 
     def _write(self, work, pages):
         open(os.path.join(work, "body.html"), "w").write(self.body_html(pages))

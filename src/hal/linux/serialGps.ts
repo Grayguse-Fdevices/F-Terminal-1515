@@ -27,7 +27,7 @@ export class SerialGps implements GpsProvider {
   private buf = '';
   private timer: NodeJS.Timeout | null = null;
 
-  constructor(private log: (m: string) => void, private find = () => findGpsDevice()) {}
+  constructor(private log: (m: string) => void, private find = () => process.env.GRAYGUSE_GPS_DEVICE || findGpsDevice()) {}
 
   start() { if (!this.timer) { void this.ensure(); this.timer = setInterval(() => void this.ensure(), 5000); } }
   stop() { if (this.timer) clearInterval(this.timer); this.timer = null; this.close(); }
@@ -37,7 +37,7 @@ export class SerialGps implements GpsProvider {
     if (this.stream) return;
     const dev = this.find();
     if (!dev) return;
-    await run('stty', ['-F', dev, '9600', 'raw', '-echo'], 5000); // harmless for cdc_acm; needed for USB-serial
+    if (dev.startsWith('/dev/')) await run('stty', ['-F', dev, '9600', 'raw', '-echo'], 5000); // harmless for cdc_acm; needed for USB-serial
     try {
       const s = fs.createReadStream(dev, { encoding: 'ascii', highWaterMark: 256 });
       this.stream = s; this.dev = dev;
@@ -55,9 +55,10 @@ export class SerialGps implements GpsProvider {
   }
 
   async current(): Promise<Reading<GpsFix>> {
-    if (!this.dev && !this.stream) return { kind: 'unavailable', reason: 'NO USB GPS RECEIVER FOUND – PLUG IT INTO THE HUB' };
     const f = this.reader.fix;
-    if (!f || Date.now() - this.reader.fixAt > 10_000) return { kind: 'unavailable', reason: 'GPS RECEIVER CONNECTED – NO FIX YET (NEEDS OPEN SKY)' };
+    const fresh = !!f && Date.now() - this.reader.fixAt <= 10_000;
+    if (!fresh && !this.dev && !this.stream) return { kind: 'unavailable', reason: 'NO USB GPS RECEIVER FOUND – PLUG IT INTO THE HUB' };
+    if (!f || !fresh) return { kind: 'unavailable', reason: 'GPS RECEIVER CONNECTED – NO FIX YET (NEEDS OPEN SKY)' };
     return { kind: 'ok', source: `USB GPS · ${f.sats ?? '?'} sats`, value: { lat: f.lat, lon: f.lon, altM: f.altM, accuracyM: NmeaReader.accuracyM(f), at: this.reader.fixAt } };
   }
 }

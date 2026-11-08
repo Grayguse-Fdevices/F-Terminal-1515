@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""GrayGuse Terminal Lite & FT1515 User Guide (Beta 4)."""
+"""GrayGuse Terminal Lite & FT1515 User Guide (1.1)."""
 from hb_common import *
 
-VER = "0.4.0-beta.4"
-ISSUE = "Issue 1 · 05 NOV 2026"
+VER = "1.1.0"
+ISSUE = "Issue 2 · 08 NOV 2026"
 M = Manual(
     name="lite", cover_title="TERMINAL LITE & FT1515", cover_sub="User guide · Android companion apps for the F-TERMINAL 1515",
     header_title="TERMINAL LITE & FT1515 · USER GUIDE", version=VER, issue=ISSUE,
@@ -14,7 +14,7 @@ M = Manual(
 )
 
 M.sec(1, "Important notices", f"""
-{note("warn", "WARNING – BETA SOFTWARE.", "These apps are Beta 4 prototypes and are not certified for operational, aviation or medical use. The web part of the apps has been tested; the Android build and the DJI connection must be tested on your own phone and aircraft before relying on them.")}
+{note("warn", "WARNING – NOT CERTIFIED.", "These apps are not certified for aviation or medical use. Test the DJI connection with your own phone and aircraft in an open area before relying on it, and keep the DJI controller in hand.")}
 {note("warn", "WARNING – FLYING.", "Keep the DJI controller in your hands whenever the aircraft flies. Fly under CASA rules and check DJI's no-fly zones.")}
 {note("caution", "CAUTION – ENCRYPTION KEY.", "Medical logs on the phone are encrypted with your encryption key. It is never stored; if it is lost, the logs cannot be opened.")}
 {note("info", "NOTE.", "The apps start in Night mode (red). Press F2 NIGHT for normal colours.")}
@@ -28,9 +28,9 @@ M.sec(2, "The two apps", f"""
  ["Needs the terminal", "First sign-in and medical sync; terminal bridge for flying from the keyboard", "Always (shows what the terminal shows)"]])}
 <div class="two">{img("b4-lite-landing", "GrayGuse Terminal Lite – launcher")}{img("b4-ft1515", "FT1515 – terminal overview")}</div>
 <h3>Requirements</h3>
-{ul("Android 10 or later, landscape use. A phone with a micro-SD slot is useful for map packs.",
+{ul("Android 10 or later (arm64), landscape use. A phone with a micro-SD slot is useful for map packs.",
     "For flying: a DJI aircraft supported by DJI Mobile SDK v5 (Mini 3 / Mini 3 Pro / Mini 4 Pro and DJI Enterprise models) and its controller.",
-    "The F-TERMINAL 1515 on the same network: its WLAN, or the phone's hotspot with the terminal connected to it.")}
+    "The F-TERMINAL 1515 on the same network: the travel router, the same WLAN, or the phone's hotspot with the terminal connected to it.")}
 """)
 
 M.sec(3, "Installing and pairing", f"""
@@ -61,8 +61,8 @@ M.sec(5, "The screen", f"""
  [kbd("F2") + " NIGHT", "Red monochrome screen (default at start)", "Same"],
  [kbd("F3") + " ISOLATE", "Cuts the link to the terminal (and the UAV bridge); press again to restore", "Cuts the link"],
  [kbd("F5") + " UAV · " + kbd("F6") + " MAPS · " + kbd("F7") + " IMAGE · " + kbd("F8") + " OFFICE · MEDICAL", "Open the applications", "—"],
- [kbd("ZEROISE"), "Hold 3 s, then confirm: signs out, deletes all GrayGuse data on the phone (unsynced logs are lost; pairing removed) and locks the phone if allowed", "Same (removes pairing)"]])}
-{note("info", "NOTE.", "An ordinary Android app cannot switch the phone off. ZEROISE wipes the app's data, closes it and locks the screen instead.")}
+ [kbd("F10") + " " + kbd("ZEROISE"), "Hold 3 s, then confirm: signs out, deletes all GrayGuse data on the phone (unsynced logs are lost; pairing removed) and locks the phone if allowed", "Same (removes pairing)"]])}
+{note("info", "NOTE.", "An ordinary Android app cannot switch the phone off. ZEROISE wipes the app's data, closes it and locks the screen instead. Zeroising a phone never affects the terminal.")}
 <p>Messages appear at the top in the GrayGuse style (green frame, MSG) with the message tone; warnings in red.</p>
 """)
 
@@ -119,7 +119,7 @@ M.sec(7, "FT1515", f"""
 """)
 
 M.sec(8, "Troubleshooting", table(["Symptom", "Likely cause", "Remedy"], [
- ["NOT PAIRED / pairing fails", "Code used or expired, different network.", "New code on the terminal (PAIR A PHONE); same WLAN or the phone's hotspot; allow GrayGuse on Private networks on the terminal."],
+ ["NOT PAIRED / pairing fails", "Code used or expired, different network.", "New code on the terminal (PAIR A PHONE); same travel router, WLAN or the phone's hotspot as the terminal."],
  ["TERMINAL OFFLINE", "Out of range, F3 on the terminal or ISOLATE on the phone.", "Check the network; release F3 / ISOLATE. The app retries every 15 s."],
  ["USER NOT FOUND ON THIS PHONE", "First sign-in needs the terminal.", "Connect and sign in once."],
  ["INCORRECT ENCRYPTION KEY", "Wrong key.", "Use the encryption key, not the password."],
@@ -140,9 +140,9 @@ M.sec(9, "Specifications", table(["Item", "Specification"], [
  ["Maps", "MapLibre GL 6, PMTiles packs, built-in Australia base map, GeoNames place search"]]))
 
 M.sec(10, "Legal and contributors", f"""
-<p>© 2026 GrayGuse F-Devices. GrayGuse, F-TERMINAL, FT1515 and the GrayGuse chevron are trade marks of GrayGuse F-Devices. DJI is a trade mark of SZ DJI Technology Co., Ltd.; Android is a trade mark of Google LLC; GrayGuse is not affiliated with them. Beta software provided "as is" for evaluation, without warranty to the extent permitted by law (the Australian Consumer Law is not excluded). Not for commercial use at this stage.</p>
+<p>© 2026 GrayGuse F-Devices. GrayGuse, F-TERMINAL, FT1515 and the GrayGuse chevron are trade marks of GrayGuse F-Devices. DJI is a trade mark of SZ DJI Technology Co., Ltd.; Android is a trade mark of Google LLC; GrayGuse is not affiliated with them. GrayGuse F-Devices is not liable for loss of data or consequential loss to the extent permitted by law (the Australian Consumer Law is not excluded).</p>
 <p>Open source: Capacitor (MIT), React (MIT), MapLibre GL JS (BSD-3-Clause), PMTiles (BSD-3-Clause), mgrs (MIT), scrypt-js (MIT), OkHttp (Apache-2.0), Natural Mono (SIL OFL 1.1). Map data © OpenStreetMap contributors (ODbL), Natural Earth; place names GeoNames (CC BY 4.0). DJI Mobile SDK used under DJI's developer terms.</p>
-<p class="small">Identifiers, web address and support e-mail are illustrative placeholders for the beta programme.</p>
+<p class="small">Identifiers, web address and support e-mail are illustrative placeholders.</p>
 <h3>Contributors</h3>
 <div class="contrib">
 <div><b>Max Raguse</b><span>Founder, product owner and concept and interface designer.</span></div>

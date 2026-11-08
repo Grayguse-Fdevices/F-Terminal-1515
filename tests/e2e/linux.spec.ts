@@ -64,7 +64,10 @@ test('Linux terminal: F3 via helper, top-row keys, signed time-zone update, main
   fs.writeFileSync(path.join(upd, 'update.json'), text);
   fs.writeFileSync(path.join(upd, 'update.json.sig'), crypto.sign(null, text, L.privateKey));
 
-  const { app, page } = await launch(e, L.extra);
+  const cs = (b: string) => { let c = 0; for (const ch of b) c ^= ch.charCodeAt(0); return '$' + b + '*' + c.toString(16).toUpperCase().padStart(2, '0'); };
+  const nmea = path.join(base, 'gps.nmea');
+  fs.writeFileSync(nmea, (cs('GPGGA,012345.00,2851.9720,S,15302.9160,E,1,08,0.9,152.3,M,30.0,M,,') + '\r\n').repeat(3));
+  const { app, page } = await launch(e, { ...L.extra, GRAYGUSE_GPS_DEVICE: nmea });
   await provision(page); await signIn(page);
   await expect(page.getByTestId('landing')).toBeVisible();
   await dismissContactsSetup(page);
@@ -76,6 +79,12 @@ test('Linux terminal: F3 via helper, top-row keys, signed time-zone update, main
 
   // Top-row fallback: "back" key = F1 (quiet) when keyd is not running
   await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0].webContents.sendInputEvent({ type: 'keyDown', keyCode: 'BrowserBack' }); BrowserWindow.getAllWindows()[0].webContents.sendInputEvent({ type: 'keyUp', keyCode: 'BrowserBack' }); });
+
+  // USB GPS: position button and dot in Maps
+  await openApp(page, 'maps');
+  await page.getByTestId('box-explore').click();
+  await expect(page.getByTestId('gps-centre')).toContainText('56J', { timeout: 15000 });
+  await expect(page.getByTestId('gps-dot')).toBeVisible();
 
   await openApp(page, 'sysfunc');
   await expect(page.getByTestId('exit-grayguse')).toHaveText('RESTART GRAYGUSE');

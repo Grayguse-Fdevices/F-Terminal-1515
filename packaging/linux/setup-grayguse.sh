@@ -82,6 +82,14 @@ systemctl mask ctrl-alt-del.target >/dev/null
 systemctl set-default multi-user.target >/dev/null
 systemctl disable --now ssh.service >/dev/null 2>&1 || true
 
+# The Debian installer configures WLAN in /etc/network/interfaces; NetworkManager (and so GrayGuse) only manages
+# interfaces that are NOT listed there. Hand them over (takes effect at the restart; this session stays online).
+if grep -Eq '^[[:space:]]*(auto|allow-hotplug|iface)[[:space:]]+(wl|en|eth)' /etc/network/interfaces 2>/dev/null; then
+  cp -n /etc/network/interfaces /etc/network/interfaces.debian-installer
+  printf 'source /etc/network/interfaces.d/*\n\nauto lo\niface lo inet loopback\n' > /etc/network/interfaces
+  echo "Network: WLAN/Ethernet handed to NetworkManager – after the restart connect WLAN in GrayGuse (Coms › WLAN)."
+fi
+
 say "7/9 Firewall"
 install -m 0644 "$B/files/nftables.conf" /etc/nftables.conf
 systemctl enable nftables >/dev/null

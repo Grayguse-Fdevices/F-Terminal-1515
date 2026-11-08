@@ -86,6 +86,8 @@ export function Maps({ slots, active }: AppProps) {
   const [wxBusy, setWxBusy] = useState(false);
   const [wxLoc, setWxLoc] = useState('');
   const [gpsState, setGpsState] = useState('');
+  const [gpsFix, setGpsFix] = useState<{ lat: number; lon: number; acc: number | null; source: string } | null>(null);
+  const gpsMarker = useRef<maplibregl.Marker | null>(null);
   const [sensor, setSensor] = useState('');
   const [prog, setProg] = useState<ImageryProgress | null>(null);
   const viewRef = useRef(view); viewRef.current = view;
@@ -141,9 +143,26 @@ export function Maps({ slots, active }: AppProps) {
   useEffect(() => { const m = mapRef.current; if (m) applyImagery(m, base === 'imagery', hybrid, imageryLayerInfo(imagery)); }, [base, hybrid, imagery]);
   useEffect(() => { if (active && (view === 'explore' || view === 'routes')) setTimeout(() => mapRef.current?.resize(), 30); setCtx(null); }, [active, view]);
   useEffect(() => api.maps.onImageryProgress(setProg), []);
+  // GPS receiver: polled every 2 s while Maps is open; position dot on the map.
   useEffect(() => {
     if (!active) return;
-    void api.maps.gps().then((g) => setGpsState(g.kind === 'ok' || g.kind === 'simulated' ? `${g.value.lat.toFixed(5)}, ${g.value.lon.toFixed(5)}` : 'NO RECEIVER'));
+    const poll = () => void api.maps.gps().then((g) => {
+      if (g.kind === 'ok' || g.kind === 'simulated') {
+        setGpsFix({ lat: g.value.lat, lon: g.value.lon, acc: g.value.accuracyM, source: g.kind === 'simulated' ? `SIMULATED – ${g.source}` : g.source });
+        setGpsState(`${g.value.lat.toFixed(5)}, ${g.value.lon.toFixed(5)}`);
+      } else { setGpsFix(null); setGpsState('reason' in g ? g.reason : 'NO RECEIVER'); }
+    }).catch(() => { setGpsFix(null); setGpsState('NO RECEIVER'); });
+    poll();
+    const t = setInterval(poll, 2000);
+    return () => clearInterval(t);
+  }, [active]);
+  useEffect(() => {
+    const m = mapRef.current; if (!m || !gpsFix) { gpsMarker.current?.remove(); gpsMarker.current = null; return; }
+    if (!gpsMarker.current) { const el = document.createElement('div'); el.className = 'gps-dot'; el.dataset.testid = 'gps-dot'; gpsMarker.current = new maplibregl.Marker({ element: el }).setLngLat([gpsFix.lon, gpsFix.lat]).addTo(m); }
+    else gpsMarker.current.setLngLat([gpsFix.lon, gpsFix.lat]);
+  }, [gpsFix]);
+  useEffect(() => {
+    if (!active) return;
     void api.maps.sensor().then((s) => setSensor(s.kind === 'ok' ? `${fmtPressure(s.value.pressureHpa ?? undefined)} · ${fmtTemp(s.value.temperatureC ?? undefined, units)}` : 'NO SENSOR CONNECTED'));
   }, [active, units]);
 
@@ -272,6 +291,9 @@ export function Maps({ slots, active }: AppProps) {
       </>}
       <MapSearch onGo={(h) => { const m = mapRef.current; if (!m) return; setSearchPin(h); m.flyTo({ center: [h.lon, h.lat], zoom: h.kind === 'place' ? 13 : 15, duration: 1500 }); }}
         centre={() => { const c = mapRef.current?.getCenter(); return c ? { lat: c.lat, lon: c.lng } : undefined; }} />
+      {gpsFix
+        ? <button className="btn" data-testid="gps-centre" title={gpsFix.source} onClick={() => mapRef.current?.flyTo({ center: [gpsFix.lon, gpsFix.lat], zoom: Math.max(14, mapRef.current.getZoom()), duration: 1200 })}>ME: {mgrsOf(gpsFix.lat, gpsFix.lon)}{gpsFix.acc !== null ? ` ±${Math.round(gpsFix.acc)} m` : ''}</button>
+        : <span className="map-gps-off" data-testid="gps-off">GPS: {gpsState || '—'}</span>}
       <span className="map-readout" data-testid="map-readout">{mgrsOf(readout.lat, readout.lon)} · {fmtLatLon(readout.lat, readout.lon)}</span>
       <span className="grow" />
       <span className="map-detail">{view === 'explore' ? 'CLICK MAP = RECORD POI · ' : view === 'routes' ? 'RIGHT-CLICK WAYPOINT/LEG = STOP/SPEED · ' : ''}{detail}</span>

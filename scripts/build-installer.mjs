@@ -6,6 +6,8 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+// Windows Beta 5 is built from the 1.1 code as 1.1.0-beta.5 (GG_VERSION overrides the package version).
+if (process.env.GG_VERSION) pkg.version = process.env.GG_VERSION;
 const nsisRoot = path.join(os.homedir(), '.cache', 'electron-builder', 'nsis', 'nsis-3.0.4.1');
 const localAppNsis = process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'electron-builder', 'Cache', 'nsis', 'nsis-3.0.4.1') : '';
 const candidates = process.platform === 'win32'
