@@ -223,7 +223,7 @@ export function SysFunc({ slots, active }: AppProps) {
       )}
       {adapters && (
         <><h3>Hardware adapters</h3><ul style={{ fontWeight: 600 }}>
-          <li>System status: {adapters.status}</li><li>UAV: {adapters.uav}</li><li>Radio: {adapters.radio}</li><li>Satellite: {adapters.sat}</li>
+          <li>System status: {adapters.status}</li><li>UAV: {adapters.uav}</li><li>Radio: {adapters.radio}</li><li>Satellite / GNSS: {adapters.sat}</li>
         </ul></>
       )}
     </div>

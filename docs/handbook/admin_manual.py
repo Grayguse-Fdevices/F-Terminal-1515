@@ -1,18 +1,30 @@
 #!/usr/bin/env python3
-"""GrayGuse F-TERMINAL 1515 – Administration and Technician's Manual (GrayGuse 1.1). Marked SECRET – AUTH PERSONNEL ONLY."""
+"""GrayGuse F-TERMINAL 1515 – Administration and Technician's Manual (26.1.1, Milestone 2). Marked OFFICIAL: SECRET."""
 from hb_common import *
+from m2_common import MILESTONE, REGULATORY, drones_table, logos_html, parts_table, radios_table, ranges_table
 
-VER = "1.1.0"
-ISSUE = "Issue 1 · 08 NOV 2026"
-MARK = "SECRET – AUTH PERSONNEL ONLY"
+VER = "26.1.1"
+ISSUE = "Issue 2 · 08 NOV 2026"
+MARK = "OFFICIAL: SECRET"
+
+def voucher(n):
+    rows = [["", "", "", "", "", "", "", "", "", ""] for _ in range(7)]
+    chk = ('<td class="chk">AI USB (G:) ☐ S ☐ NS<br>Camera SD (D:) ☐ S ☐ NS<br>Maps SSD (F:) ☐ S ☐ NS<br>Update USB ☐ S ☐ NS<br>RTL-SDR ☐ S ☐ NS<br>GNSS ☐ S ☐ NS · AIOC ☐ S ☐ NS<br>Router ☐ S ☐ NS · Power bank ☐ S ☐ NS</td>')
+    head = ["Date/time out", "NSN / S/N", "Issued to (no., name, unit)", "Removables and peripherals (S = supplied, NS = not supplied)", "Purpose / task", "Signature (borrower)", "Issued by (technician / store)", "Due back", "Returned (date/time) · condition", "Received by (signature)"]
+    body = "".join("<tr>" + "".join(("" if i != 3 else chk) if i == 3 else "<td></td>" for i in range(10)) + "</tr>" for _ in rows)
+    return f"""<h1>Equipment Issue and Return Voucher – sheet {n} of 4</h1>
+<p class="small">Complete one line each time the F-TERMINAL 1515 or its peripherals leave or return to the store. Check the Disk Passphrase holder is recorded separately (section 4). Tick every removable drive and peripheral as Supplied (S) or Not supplied (NS). Report missing items at once.</p>
+<table class="voucher"><thead><tr>{"".join(f"<th>{h}</th>" for h in head)}</tr></thead><tbody>{body}</tbody></table>
+<p class="small">Condition codes: S serviceable · U unserviceable · D damaged · M missing items (list overleaf). Store this sheet as {MARK}.</p>"""
+
 M = Manual(
     name="admin", cover_title="ADMINISTRATION AND TECHNICIAN'S MANUAL", cover_sub="Installation · Maintenance · Updates · Requests and signing",
-    header_title="F-TERMINAL 1515 · ADMIN & TECHNICIAN", version=VER, issue=ISSUE,
-    plate=[("MODEL", "F-TERMINAL 1515"), ("SOFTWARE", f"GrayGuse {VER}"), ("HARDWARE", "Dell Chromebook 3110 2-in-1 (P30T002)"), ("S/N", SN), ("NSN", NSN), ("HANDLING", MARK)],
-    cover_ids=[("S/N", SN), ("NSN", NSN), ("VERSION", f"GrayGuse {VER}"), ("COPY No.", "______")],
+    header_title="F-TERMINAL 1515 · ADMINISTRATION AND TECHNICIAN'S MANUAL", version=VER, issue=ISSUE,
+    plate=[("MODEL", "F-TERMINAL 1515"), ("SOFTWARE", f"GrayGuse {VER}"), ("HARDWARE", "Dell Chromebook 3110 2-in-1 (P30T002)"), ("S/N", SN), ("NSN", NSN), ("CLASSIFICATION", MARK)],
+    cover_ids=[("S/N", SN), ("NSN", NSN), ("VERSION", f"GrayGuse {VER} – {MILESTONE}"), ("COPY No.", "______")],
     back_line=f"{MARK} · Model F-TERMINAL 1515 · S/N {SN}",
     filename="GrayGuse-F-TERMINAL-1515-Administration-and-Technicians-Manual.pdf",
-    marking=MARK,
+    marking=MARK, style="bare", pre=[voucher(i) for i in range(1, 5)],
 )
 
 def cmd(*lines):
@@ -42,12 +54,18 @@ hist = [
  ["0.3.1 – Beta 3.1", "Nov 2026", "Windows", "Window always appears (fallback show, startup errors displayed), start-up diagnostics, safe-graphics mode."],
  ["0.4.0 – Beta 4", "Nov 2026", "Windows + Android", "Imagery downloader runs alongside GrayGuse; grey grid with slanted ruler labels; Australia-wide place/GR/lat-long search; MSG notices for cellular/Signal messages and calls; message tone; battery warnings 25/15/10 % and sleep at 5 %; browser disclaimer; UAV Cockpit flies DJI aircraft through the GrayGuse Lite bridge (WASD/arrows/Q/E/G/R/T, pinned TLS link, hover on silence); USB radio interface (Digirig) with built-in whisper.cpp transcription; companion link (QR pairing, FT1515 overview, Lite sign-in and encrypted medical sync); Android apps GrayGuse Terminal Lite and FT1515; MapLibre 6.14 security update; handbooks."],
  ["1.1.0-beta.5 – Beta 5", "Nov 2026", "Windows", "Function keys F1–F10: F9 the only user key, F10 sign out / hold 3 s zeroise, F11 and F12 no longer used; up to 5 users including the administrator; AIOC radio cable with DTR PTT (Digirig stays on RTS); zeroise on Windows remains sign-out only. Same code base as 1.1.0."],
- ["<b>1.1.0</b>", "08 NOV 2026", "<b>Linux terminal</b> + Android", "GrayGuse runs as the terminal's own system: Debian 13 with full-disk encryption, starts straight into GrayGuse (autologin + cage kiosk); <b>Disk Passphrase</b> at power-on; <b>real zeroise</b> (LUKS keys destroyed, power off; Disk Passphrase required from the sign-in screen); Linux control of WLAN/Ethernet (NetworkManager), Bluetooth (BlueZ), volume (PipeWire), brightness, radios (rfkill); F3 through the root helper; USB/SD automount with EJECT; Chromebook top row = F1–F10 (keyd); USB GPS receiver with position on the map; AIOC radio; built-in English speech model; AI runtime runs from a FAT/exFAT USB stick; firewall; SysFunc › Maintenance (Terminal ID, signed USB updates, per-user time zones, maintenance console); signing tools for the administrator's PC; Android apps 1.1.0 (F10 zeroise label, release-signed)."],
+ ["1.1.0", "08 NOV 2026", "Linux terminal + Android", "GrayGuse runs as the terminal's own system: Debian 13 with full-disk encryption, starts straight into GrayGuse (autologin + cage kiosk); <b>Disk Passphrase</b> at power-on; <b>real zeroise</b> (LUKS keys destroyed, power off; Disk Passphrase required from the sign-in screen); Linux control of WLAN/Ethernet (NetworkManager), Bluetooth (BlueZ), volume (PipeWire), brightness, radios (rfkill); F3 through the root helper; USB/SD automount with EJECT; Chromebook top row = F1–F10 (keyd); USB GPS receiver with position on the map; AIOC radio; built-in English speech model; AI runtime runs from a FAT/exFAT USB stick; firewall; SysFunc › Maintenance (Terminal ID, signed USB updates, per-user time zones, maintenance console); signing tools for the administrator's PC; Android apps 1.1.0 (F10 zeroise label, release-signed)."],
+]
+hist += [
+ ["Imagery Downloader (standalone)", "08 NOV 2026", "Windows", "<b>Retired</b> – downloading NSW imagery, street map and terrain is built into GrayGuse (Maps › Map packs, administrator). BUILD-MAP-PACK script also retired."],
+ ["FT1515 (Android)", "08 NOV 2026", "Android", "<b>Retired</b> – its live terminal overview is part of GrayGuse Terminal Lite 26.1.1."],
+ ["26.1.1-beta.6 – Windows Test Environment", "08 NOV 2026", "Windows", "Same code as 26.1.1, labelled Windows Test Environment – not for field operations. Map installer and imagery download run inside GrayGuse; GNSS receiver read from its COM port; drive assignment page shown with inert buttons; zeroise remains sign-out only."],
+ ["<b>26.1.1 – Milestone 2 (Field Tested)</b>", "08 NOV 2026", "<b>Linux terminal</b> + Android", "SatSystem operational: GNSS sky plot, constellations, C/N0, fix and DOP from the u-blox receiver; optional RTL-SDR – aircraft (ADS-B), ships (AIS), Meteor-M weather-satellite pictures with pass prediction; first-start <b>drive assignment</b> (G: AI MODEL, D: IMAGE ANALYSE, F: MAPS); <b>built-in map installer</b> (administrator) writing to the F: MAPS drive; maps read from GRAYGUSE-MAPS on any drive; live GPS position on the map; GrayGuse Terminal Lite 26.1.1 with the terminal overview (signed-in users, connected phones); peripherals list and reorder parts; manuals reissued."],
 ]
 M.sec(2, "Version history", f"""
 <p>Every version of GrayGuse, newest last. Keep this page with the service record so you know what each terminal runs (SysFunc › System info shows the installed version).</p>
 {table(["Version", "Date", "Platform", "Changes"], hist)}
-<h3>Versions after 1.1.0</h3>
+<h3>Versions after 26.1.1</h3>
 {table(["Version", "Date", "Platform", "Changes / request references"], [["", "", "", ""]] * 6, "record")}
 """)
 
@@ -118,10 +136,13 @@ M.sub("s3-4", "3.4 GrayGuse", f"""
      "sudo bash setup-grayguse.sh",
      "bash setup-audio.sh",
      "sudo systemctl reboot")}
+<p>The setup also installs <code>rtl-sdr</code> and <code>dump1090-mutability</code> (SatSystem aircraft) where Debian provides them; the dump1090 background service is disabled – GrayGuse starts it only when SatSystem asks.</p>
 <p>The setup script ends with <b>DONE</b>, the Terminal ID (e.g. <b>FT1515-3A9C1F</b>) and the installed version. Write the Terminal ID into the install record (section 13). If it stops, it says why – fix the cause and run it again; it is safe to repeat.</p>
 <h3>First start</h3>
 {steps("Power on → Disk Passphrase → GrayGuse starts in Night mode.",
-       "The administrator creates <b>User 1</b> (Owner's Handbook 3) and sets up shared contacts.",
+       "The administrator creates <b>User 1</b> (Owner's Handbook 3).",
+       "<b>Drive assignment – first start:</b> insert the AI USB, the camera SD card and the maps SSD; assign G: AI MODEL, D: IMAGE ANALYSE and F: MAPS; FINISH. This page does not return until the next installation.",
+       "Set up shared contacts when asked.",
        "Coms › WLAN: connect to the Wi-Fi again (the installer's Wi-Fi setting is replaced by GrayGuse's network control).",
        "SysFunc › Maintenance: check the Terminal ID and <b>Update key: INSTALLED</b>.")}
 <h3>Acceptance checks</h3>
@@ -131,7 +152,8 @@ M.sub("s3-4", "3.4 GrayGuse", f"""
  ["☐", "Touchscreen and touchpad; volume and brightness in SysFunc."],
  ["☐", "Speakers, headset and microphone (Coms radio monitor; Office tone)."],
  ["☐", "WLAN, Bluetooth scan, Ethernet through the hub."],
- ["☐", "USB stick appears and EJECT works; GPS fix in Maps; AIOC radio check."],
+ ["☐", "USB stick appears and EJECT works; drives show as G:/D:/F:; GNSS fix in SatSystem and Maps; AIOC radio check."],
+ ["☐", "SatSystem aircraft tab with the RTL-SDR (if issued)."],
  ["☐", "Phones paired (SysFunc › Companion devices)."],
  ["☐", "Lid close → sleep, open → same screen; SHUT DOWN PC."]], "narrow")}
 """)
@@ -187,9 +209,9 @@ M.sec(5, "Accounts, access and the maintenance console", f"""
      'sudo cp -r /media/grayguse/USB/procedures/* "$G/procedures/"',
      'sudo chown -R grayguse:grayguse "$G"')}
 {table(["Content", "How"], [
- ["Street map / terrain packs", "Build on a Windows PC with BUILD-MAP-PACK.cmd (GrayGuse Beta 5 or the source package), copy the .pmtiles into NAV/maps and NAV/elevation."],
- ["NSW imagery", "Download with the GrayGuse Imagery Downloader on a PC onto a USB SSD (exFAT). Operators choose the folder in Maps › Map packs; it stays on the SSD."],
- ["AI USB stick", "exFAT stick with <code>GRAYGUSE_AI/runtime/</code> = all files of a llama.cpp Linux x64 release (llama-server and its libraries) and <code>GRAYGUSE_AI/models/</code> = one small GGUF model: <b>Qwen3-1.7B-Q4_K_M</b> (4 GB terminals) or Qwen3-4B-Q4_K_M (8 GB). It runs from the stick; nothing is copied to the terminal."],
+ ["Street map, terrain, NSW imagery", "Administrator: Maps › Map packs › map installer, saved to the F: MAPS drive (online, hours). Or prepare the same SSD on a Windows PC with the GrayGuse Windows Test Environment (same Maps › Map packs) and plug it in – maps are read from GRAYGUSE-MAPS on any drive."],
+ ["SDR decoders (optional RTL-SDR)", "Aircraft: dump1090-mutability is installed by the setup. Ships: AIS-catcher, weather satellites: SatDump – install their Debian 13 packages from the Peripheral Software download list (<code>sudo apt install ./file.deb</code>) or put the programs in <code>GRAYGUSE PC/tools/sdr/</code>. SatSystem names any missing decoder."],
+ ["AI USB stick", "exFAT stick (assigned <b>G:</b>) with <code>GRAYGUSE_AI/runtime/</code> = all files of a llama.cpp Linux x64 release (llama-server and its libraries) and <code>GRAYGUSE_AI/models/</code> = the GGUF model the technician chooses for the task (memory: 4 GB terminals ≈ 2 GB models, 8 GB ≈ 5 GB). It runs from the stick; nothing is copied to the terminal."],
  ["Signal", "Download the <b>Linux native</b> signal-cli release; put the <code>signal-cli</code> program at <code>GRAYGUSE PC/tools/signal-cli/bin/signal-cli</code> and make it executable (<code>sudo chmod 755</code>)."],
  ["Larger speech model (optional)", "Copy a whisper.cpp model (e.g. ggml-base.en.bin) into <code>GRAYGUSE PC/tools/whisper/</code>. More accurate, about 2.5 × slower on this processor."]])}
 <h3>Backups</h3>
@@ -306,22 +328,31 @@ M.sec(10, "How the terminal is put together", f"""
 """)
 
 # ---------------------------------------------------------------- 11 Hardware
-M.sec(11, "Accessories and wiring", f"""
-{table(["Item", "Recommended", "Notes"], [
- ["USB-C hub", "USB-C hub with 100 W PD pass-through, 3 × USB-A, Ethernet, SD/micro-SD", "Everything below plugs into the hub; power goes in through its PD port."],
- ["Power", "65 W USB-C PD power bank", "Charges while the terminal works; at least 20,000 mAh."],
- ["Radio cable", "<b>AIOC</b> (All-In-One-Cable, skuep design) with Kenwood <b>K1</b> plug, USB-C", "Appears as a USB sound card and a serial port. Firmware default: PTT keyed by DTR with RTS low – GrayGuse setting <i>AIOC cable (DTR)</i>."],
- ["Headset", "Headset with <b>U-94</b> style PTT and an <b>aux-NATO downlead</b>", "See the two operating modes below."],
- ["GPS", "u-blox 7/8 USB receiver (\"VK-162\" type)", "Found automatically (by its USB name); needs sky view."],
- ["Router", "GL.iNet travel router", "Private network for the terminal and phones; upstream via hotspot/SIM when internet is wanted."],
- ["Storage", "micro-SD (map packs), USB SSD exFAT (imagery), AI stick exFAT", "FAT32 is fine except for files over 4 GB."]])}
+M.sec(11, "Peripherals, wiring and reorder parts", f"""
+<h3>Reorder parts and peripherals</h3>
+<p>Exact replacement products. Order only these models so drivers, cables and settings stay valid. NSNs are GrayGuse internal codification numbers (illustrative).</p>
+{parts_table()}
 <h3>Radio operating modes</h3>
 <p>The radio has one K1 accessory socket, so one cable is fitted at a time.</p>
 {table(["Mode", "Wiring", "Talk / listen"], [
  ["<b>Through the terminal</b> (transcription, logging)", "Radio K1 → AIOC → hub. Headset → aux-NATO downlead → terminal headset socket (3.5 mm).", "F4 or PUSH TO TALK keys the radio; the headset carries received audio and your microphone."],
  ["<b>Direct</b> (terminal off or away)", "Radio K1 → U-94 PTT → aux-NATO downlead → headset.", "U-94 button keys the radio; nothing is transcribed."]])}
 <p>Settings in Coms › Radio interface: audio IN and OUT = <b>All-In-One-Cable</b>, PTT = <b>AIOC cable (DTR)</b>; radio VOX off. If the radio transmits continuously after connecting, unplug the AIOC and check the PTT setting.</p>
+<h3>Compatible radios</h3>
+{radios_table()}
+<h3>Compatible aircraft (GrayGuse Terminal Lite, DJI Mobile SDK v5)</h3>
+{drones_table()}
+<h3>RTL-SDR antenna</h3>
+<p>Antenna outside the case, high and clear. Dipole arm lengths: 1090 MHz ≈ 6.9 cm (vertical); 162 MHz ≈ 46 cm (vertical); 137 MHz ≈ 53 cm per arm in a 120° V, horizontal, for weather satellites.</p>
+<h3>Connection ranges and limitations</h3>
+{ranges_table()}
+<h3>Battery, RF and regulatory warnings</h3>
+{REGULATORY}
 """)
+
+# ---------------------------------------------------------------- diagrams (pasted in later)
+for i, t in enumerate(["Plate 1 – Terminal cross-section (case closed)", "Plate 2 – Terminal and peripherals cross-section (case open, connected)", "Plate 3 – Wiring diagram (radio, headset, GNSS, SDR, power)"], 1):
+    M.sub(f"s11-p{i}", t, f'<div class="box">Paste {t.split(" – ")[0].lower()} here.<br><br>Diagram reference: ____________ &nbsp; Issue: ____ &nbsp; Checked: ____________</div>')
 
 # ---------------------------------------------------------------- 12 Troubleshooting
 tr = [
@@ -338,16 +369,23 @@ tr = [
  ["F3 or Bluetooth reports HELPER FAILED", "Root helper or sudoers missing.", "<code>sudo -l -U grayguse</code> must list gg-root; reinstall with the setup script."],
  ["Zeroise from sign-in says INCORRECT DISK PASSPHRASE with the right one", "crypttab does not name the disk.", "<code>cat /etc/crypttab</code>; <code>journalctl -t gg-root</code>."],
  ["Update not found", "Folder not at the top of the drive, or drive not mounted.", "GRAYGUSE-UPDATE must be at the top level; check <code>ls /media/grayguse/</code>."],
- ["GPS not found", "Receiver name not recognised.", "<code>ls /dev/serial/by-id/</code> – the name must contain u-blox, GPS or GNSS."],
+ ["GPS not found", "Receiver name not recognised.", "<code>ls /dev/serial/by-id/</code> – the name must contain u-blox, GPS or GNSS (use a listed receiver)."],
+ ["SatSystem: RTL-SDR NOT FOUND", "Dongle not recognised or used by another program.", "<code>lsusb</code> (0bda:2838); <code>sudo systemctl disable --now dump1090-mutability</code>; replug."],
+ ["SatSystem: DECODER NOT INSTALLED", "Program missing.", "Install AIS-catcher / SatDump (Peripheral Software); aircraft: <code>sudo apt install dump1090-mutability</code>."],
+ ["Map installer: MAP TOOL MISSING", "Damaged installation.", "Reinstall the GrayGuse package (signed update)."],
+ ["Drive letters missing", "Drive assignment skipped, or drives replaced.", "Assignment returns only after a reinstallation; issue the same drives (filesystem ID) or reinstall."],
  ["AIOC PTT N/A", "Serial permission.", "<code>id grayguse</code> must include dialout; run the setup again."],
  ["AI: RUNTIME FAILED TO START", "Wrong llama.cpp build.", "Use the Linux x64 build (not Windows, not ARM); all its files in runtime/."],
  ["Clock wrong", "No network time.", "<code>timedatectl</code>; connect to a network once; time zone per 7."]]
 M.sec(12, "Technician troubleshooting", table(["Symptom", "Likely cause", "Remedy"], tr, "trouble"))
 
+# ---------------------------------------------------------------- trade marks
+M.sec(13, "Trade marks, logos and attributions", logos_html("Also: Anker, Samsung, SanDisk (Western Digital), Pelican, GL.iNet, u-blox, Navisys, Baofeng, Quansheng, Retevis, TYT, Wouxun, Kenwood, Z Tactical, RTL-SDR Blog, MrChromebox (coreboot), Protomaps, NSW Spatial Services, Celestrak."))
+
 # ---------------------------------------------------------------- 13 Record
-M.sec(13, "Installation and service record", table(["Date", "Terminal ID", "S/N", "Work (install / reinstall / update / repair)", "Version", "Update key fingerprint", "Technician", "Init."], [["", "", "", "", "", "", "", ""]] * 14, "record") + f"""
+M.sec(14, "Installation and service record", table(["Date", "Terminal ID", "S/N", "Work (install / reinstall / update / repair)", "Version", "Update key fingerprint", "Technician", "Init."], [["", "", "", "", "", "", "", ""]] * 14, "record") + f"""
 <h3>Document information</h3>
-{table(["", ""], [["Title", "GrayGuse F-TERMINAL 1515 Administration and Technician's Manual"], ["Applies to", f"GrayGuse {VER} (Linux terminal); Beta 5 where stated"], ["Issue", ISSUE], ["Handling", MARK], ["Language", "English (Australian)"]], "narrow")}
+{table(["", ""], [["Title", "GrayGuse F-TERMINAL 1515 Administration and Technician's Manual"], ["Applies to", f"GrayGuse {VER} – {MILESTONE} (Linux terminal); Windows Test Environment 26.1.1-beta.6 where stated"], ["Issue", ISSUE], ["Handling", MARK], ["Language", "English (Australian)"]], "narrow")}
 """)
 
 if __name__ == "__main__":

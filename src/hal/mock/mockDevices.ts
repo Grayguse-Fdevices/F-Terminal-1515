@@ -7,7 +7,7 @@ import type { RadioSelection } from '../../core/radio/common';
 import type { Reading } from '../../core/status';
 
 export class MockUavLink implements UavLink {
-  readonly info: AdapterInfo = { kind: 'simulated', label: 'NO UAV HARDWARE (BETA)' };
+  readonly info: AdapterInfo = { kind: 'simulated', label: 'UAV VIA GRAYGUSE LITE BRIDGE (UAV COCKPIT)' };
   state(): LinkState { return 'no-integration'; }
   telemetry(): Reading<UavTelemetry> { return { kind: 'no-integration', reason: 'No UAV integration in beta' }; }
   async holdPosition() { return { acknowledged: false, detail: 'NO UAV CONNECTED – NOTHING TO HOLD' }; }
@@ -37,7 +37,7 @@ export class SimulatedRadio implements RadioLink {
 }
 
 export class MockSatReceiver implements SatReceiver {
-  readonly info: AdapterInfo = { kind: 'simulated', label: 'NO SATELLITE RECEIVER (BETA)' };
+  readonly info: AdapterInfo = { kind: 'simulated', label: 'NO SATELLITE COMMUNICATIONS TERMINAL' };
   state(): LinkState { return 'no-integration'; }
   async disconnect() { /* nothing connected */ }
 }
@@ -49,11 +49,11 @@ export class UnsupportedLeds implements LedControl {
 
 /** No GPS receiver in the beta. RETROFIT POINT: replace with an NMEA/gpsd adapter (Linux) or a USB GNSS adapter. */
 export class NoGps implements GpsProvider {
-  readonly info: AdapterInfo = { kind: 'none', label: 'NO GPS RECEIVER (BETA)' };
+  readonly info: AdapterInfo = { kind: 'none', label: 'NO GPS RECEIVER' };
   async current(): Promise<Reading<GpsFix>> { return { kind: 'no-integration', reason: 'No GPS receiver connected' }; }
 }
 /** No weather sensors in the beta. RETROFIT POINT: barometer / temperature / wind sensor adapter. */
 export class NoWeatherSensor implements WeatherSensorProvider {
-  readonly info: AdapterInfo = { kind: 'none', label: 'NO WEATHER SENSOR (BETA)' };
+  readonly info: AdapterInfo = { kind: 'none', label: 'NO WEATHER SENSOR' };
   async current(): Promise<Reading<SensorWeather>> { return { kind: 'no-integration', reason: 'No weather sensor connected' }; }
 }

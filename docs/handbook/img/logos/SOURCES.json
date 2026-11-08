@@ -1,0 +1,76 @@
+{
+ "signal": {
+  "file": "Signal-Logo.svg",
+  "source": "https://commons.wikimedia.org/wiki/File:Signal-Logo.svg",
+  "bytes": 9276
+ },
+ "anthropic": {
+  "file": "Anthropic_logo.svg",
+  "source": "https://commons.wikimedia.org/wiki/File:Anthropic_logo.svg",
+  "bytes": 4517
+ },
+ "android": {
+  "file": "Android_robot_head.svg",
+  "source": "https://commons.wikimedia.org/wiki/File:Android_robot_head.svg",
+  "bytes": 10632
+ },
+ "duckduckgo": {
+  "file": "DuckDuckGo_logo.svg",
+  "source": "https://en.wikipedia.org/wiki/File:DuckDuckGo_logo.svg",
+  "bytes": 38291
+ },
+ "dji": {
+  "file": "DJI_Innovations_logo.svg",
+  "source": "https://commons.wikimedia.org/wiki/File:DJI_Innovations_logo.svg",
+  "bytes": 6182
+ },
+ "dell": {
+  "file": "Dell_logo_2016.svg",
+  "source": "https://commons.wikimedia.org/wiki/File:Dell_logo_2016.svg",
+  "bytes": 11913
+ },
+ "debian": {
+  "file": "Debian-OpenLogo.svg",
+  "source": "https://commons.wikimedia.org/wiki/File:Debian-OpenLogo.svg",
+  "bytes": 34347
+ },
+ "kde": {
+  "file": "KDE_logo.svg",
+  "source": "https://commons.wikimedia.org/wiki/File:KDE_logo.svg",
+  "bytes": 157430
+ },
+ "openstreetmap": {
+  "file": "Openstreetmap_logo.svg",
+  "source": "https://commons.wikimedia.org/wiki/File:Openstreetmap_logo.svg",
+  "bytes": 171096
+ },
+ "google": {
+  "file": "Google_2015_logo.svg",
+  "source": "https://commons.wikimedia.org/wiki/File:Google_2015_logo.svg",
+  "bytes": 16135
+ },
+ "claude": {
+  "file": "Claude_AI_logo.svg",
+  "source": "https://commons.wikimedia.org/wiki/File:Claude_AI_logo.svg",
+  "bytes": 16547
+ },
+ "github": {
+  "file": "Octicons-mark-github.svg",
+  "source": "https://commons.wikimedia.org/wiki/File:Octicons-mark-github.svg",
+  "bytes": 20368
+ },
+ "electron": {
+  "file": "Electron_Software_Framework_Logo.svg",
+  "source": "https://commons.wikimedia.org/wiki/File:Electron_Software_Framework_Logo.svg",
+  "bytes": 39658
+ },
+ "react": {
+  "file": "React-icon.svg",
+  "source": "https://commons.wikimedia.org/wiki/File:React-icon.svg",
+  "bytes": 35649
+ },
+ "linux": {
+  "file": "Tux.svg",
+  "source": "https://commons.wikimedia.org/wiki/File:Tux.svg"
+ }
+}

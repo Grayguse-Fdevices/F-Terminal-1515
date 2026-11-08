@@ -411,7 +411,7 @@ function registerIpc() {
 
   // ---- system
   ipcMain.handle('sys:snapshot', () => status.snapshot());
-  ipcMain.handle('sys:adapters', () => ({ status: status.info.label, uav: uav.info.label, radio: radio.info.label, sat: sat.info.label, platform: process.platform, pcRoot: ggfs.root, beta: !linuxTerminal }));
+  ipcMain.handle('sys:adapters', () => ({ status: status.info.label, uav: uav.info.label, radio: radio.info.label, sat: `${gps.info.label}${sdr.state.dongle === 'present' ? ' + RTL-SDR' : ''}`, platform: process.platform, pcRoot: ggfs.root, beta: !linuxTerminal }));
   ipcMain.handle('sys:applyNight', async () => {
     const snap = await status.snapshot();
     let brightness = 'BRIGHTNESS N/A';
