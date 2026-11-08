@@ -55,7 +55,14 @@ export function FileBrowser({ start, lockTo, allowDrives, filter, onOpen, pick, 
     catch (e) { setEntries([]); setError(String(e).includes('ENOENT') ? 'FOLDER NOT FOUND' : 'LOCATION UNAVAILABLE'); }
   }, []);
   useEffect(() => { void load(dir); }, [dir, load, refreshKey]);
-  useEffect(() => { if (allowDrives) void api.fs.roots().then(setRoots); }, [allowDrives, refreshKey]);
+  const [rootsTick, setRootsTick] = useState(0);
+  const [canEject, setCanEject] = useState(false);
+  useEffect(() => { if (allowDrives) void api.fs.roots().then(setRoots); }, [allowDrives, refreshKey, rootsTick]);
+  useEffect(() => {
+    if (!allowDrives) return;
+    void api.sys.platform().then((p) => setCanEject(p.kind === 'linux-terminal')).catch(() => setCanEject(false));
+    return api.fs.onRemovableChanged(() => setRootsTick((t) => t + 1));
+  }, [allowDrives]);
 
   const runSearch = async () => {
     if (!query.trim()) { setResults(null); return; }
@@ -80,6 +87,12 @@ export function FileBrowser({ start, lockTo, allowDrives, filter, onOpen, pick, 
           <select className="field fb-root" value={currentRoot?.path ?? ''} onChange={(e) => { setResults(null); setDir(e.target.value); }} data-testid="fb-root">
             {roots.map((r) => <option key={r.id} value={r.path}>{r.label}</option>)}
           </select>
+        )}
+        {canEject && currentRoot?.removable && (
+          <button className="btn ghost" data-testid="fb-eject" onClick={() => void api.fs.eject(currentRoot.path).then((r) => {
+            setError(r.ok ? '' : r.detail);
+            if (r.ok) { useUi.getState().toast(`${currentRoot.label}: ${r.detail}`, 'info'); setDir(pcRoot); setRootsTick((t) => t + 1); }
+          })}>EJECT</button>
         )}
         <span className="fb-path">{results ? `SEARCH: ${query}` : `${currentRoot?.label ?? (lockTo ? lockTo.split(/[\\/]/).pop() : 'GRAYGUSE PC')}${rel ? ' › ' + rel.split(/[\\/]/).join(' › ') : ''}`}</span>
         <span className="fb-search">

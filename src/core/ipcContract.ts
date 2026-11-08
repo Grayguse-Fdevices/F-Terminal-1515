@@ -57,6 +57,12 @@ export interface AdapterSummary { status: string; uav: string; radio: string; sa
 export interface FKeyEvent { key: FKey; phase: FKeyPhase; repeat: boolean }
 export interface WeatherResult { source: 'live' | 'cache'; fetchedAt: number; lat: number; lon: number; data: unknown; error?: string }
 
+export interface MaintInfo { terminal: boolean; terminalId: string; version: string; keyInstalled: boolean; applied: string[]; userTimeZones: Record<string, string>; defaultTimeZone: string }
+export interface UpdateFound {
+  dir: string; id: string | null; description: string; created: string; terminal: string; packageVersion: string | null;
+  userSettings: Array<{ user: number; timeZone?: string }>; signature: 'valid' | 'invalid' | 'missing' | 'no-key'; applicable: boolean; reason: string;
+}
+
 export interface GrayGuseApi {
   auth: {
     state(): Promise<AuthState>;
@@ -92,6 +98,13 @@ export interface GrayGuseApi {
   users: {
     list(): Promise<PublicUser[]>;
     create(username: string, password: string, encryptionKey: string, adminEncryptionKey: string): Promise<ProvisionResponse>;
+  };
+  /** Administrator: signed USB updates, terminal record, maintenance console (Linux terminal). */
+  maint: {
+    info(): Promise<MaintInfo>;
+    scan(): Promise<UpdateFound[]>;
+    apply(dir: string): Promise<{ ok: boolean; detail: string }>;
+    console(username: string, password: string): Promise<{ ok: boolean; detail: string }>;
   };
   shared: {
     status(): Promise<{ contacts: boolean }>;
@@ -205,6 +218,9 @@ export interface GrayGuseApi {
     roots(): Promise<FsRoot[]>;
     /** Removable media (USB sticks, SD cards, USB drives). */
     removable(): Promise<FsRoot[]>;
+    /** Linux terminal: unmount + power off a removable drive ("safe to remove"). */
+    eject(mountPath: string): Promise<{ ok: boolean; detail: string }>;
+    onRemovableChanged(cb: () => void): () => void;
     list(dir: string): Promise<FsEntry[]>;
     readText(p: string): Promise<string | null>;
     writeText(p: string, text: string): Promise<void>;

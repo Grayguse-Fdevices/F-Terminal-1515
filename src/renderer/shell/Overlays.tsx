@@ -75,7 +75,7 @@ export function Overlays() {
         <div className="dialog-back" data-testid="dialog-contacts-setup">
           <div className="dialog" role="dialog" aria-label="Set up shared contacts">
             <h2>SET UP SHARED CONTACTS</h2>
-            <p>Beta 3 stores Cellular contacts in one encrypted document shared by all users. Enter <b>your encryption key</b> once to create it. Other users open it with their own keys.</p>
+            <p>GrayGuse stores Cellular contacts in one encrypted document shared by all users. Enter <b>your encryption key</b> once to create it. Other users open it with their own keys.</p>
             <input className="field" type="password" value={setupKey} autoFocus onChange={(e) => { setSetupKey(e.target.value); setSetupErr(''); }}
               onKeyDown={(e) => { if (e.key === 'Enter') void setupContacts(); }} data-testid="contacts-setup-key" style={{ background: '#fff', color: '#000', borderColor: '#000' }} />
             {setupErr && <p className="c-red">{setupErr}</p>}

@@ -23,6 +23,8 @@ export interface Settings {
   /** Radio interface: simulated (no hardware) or USB (audio interface + serial PTT, e.g. Digirig + Baofeng). */
   radioIface: 'simulated' | 'usb';
   radioInputId: string; radioOutputId: string; radioSerialHint: string;
+  /** PTT line: AIOC (keys on DTR with RTS low – AIOC firmware default) or RTS (Digirig and most USB-serial PTT). */
+  radioPtt: 'aioc' | 'rts';
   /** Receive squelch 1–100 (input level that counts as a transmission). */
   radioSquelch: number;
   radioMonitor: boolean;
@@ -30,7 +32,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  version: 1, nightOnStartup: true, userKeys: DEFAULT_USER_KEYS, nightBrightnessCap: 50, nightVolumeCap: 20, units: 'metric', imageryDir: '', phoneLink: false, signalOn: false, uavUnits: 'aviation', radioIface: 'simulated', radioInputId: '', radioOutputId: '', radioSerialHint: '', radioSquelch: 12, radioMonitor: true, radioTranscribe: true,
+  version: 1, nightOnStartup: true, userKeys: DEFAULT_USER_KEYS, nightBrightnessCap: 50, nightVolumeCap: 20, units: 'metric', imageryDir: '', phoneLink: false, signalOn: false, uavUnits: 'aviation', radioIface: 'simulated', radioInputId: '', radioOutputId: '', radioSerialHint: '', radioPtt: 'aioc', radioSquelch: 12, radioMonitor: true, radioTranscribe: true,
 };
 
 const pct = (v: unknown, d: number) => (typeof v === 'number' && v >= 0 && v <= 100 ? Math.round(v) : d);
@@ -52,6 +54,7 @@ export function sanitiseSettings(v: unknown): Settings {
     radioInputId: typeof o.radioInputId === 'string' ? o.radioInputId.slice(0, 200) : '',
     radioOutputId: typeof o.radioOutputId === 'string' ? o.radioOutputId.slice(0, 200) : '',
     radioSerialHint: typeof o.radioSerialHint === 'string' ? o.radioSerialHint.slice(0, 100) : '',
+    radioPtt: o.radioPtt === 'rts' ? 'rts' : 'aioc',
     radioSquelch: Number.isFinite(o.radioSquelch) ? Math.min(100, Math.max(1, Math.round(o.radioSquelch as number))) : 12,
     radioMonitor: o.radioMonitor !== false,
     radioTranscribe: o.radioTranscribe !== false,

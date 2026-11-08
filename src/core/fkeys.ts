@@ -126,3 +126,14 @@ export class FKeyController {
 export const QUIET_ALLOWED: ReadonlySet<FKey> = new Set<FKey>(['F1', 'F3', 'F10']);
 /** Before sign-in only Night and the zeroise hold (F10, needs the Disk Passphrase) work. */
 export const SIGNED_OUT_ALLOWED: ReadonlySet<FKey> = new Set<FKey>(['F2', 'F10']);
+
+/**
+ * Chromebook top row (GrayGuse 1.1 Linux terminal). keyd normally turns these into F1–F10 before GrayGuse sees
+ * them; these aliases are the fallback if keyd is not running (key codes as Chromium reports them).
+ * Order on the Dell Chromebook 3110: back, refresh, full screen, overview, bright−, bright+, mute, vol−, vol+, lock.
+ */
+export const TOP_ROW_ALIASES: Record<string, FKey> = {
+  BrowserBack: 'F1', BrowserRefresh: 'F2', ZoomToggle: 'F3', ShowAllWindows: 'F4', LaunchApplication1: 'F4',
+  BrightnessDown: 'F5', BrightnessUp: 'F6', AudioVolumeMute: 'F7', AudioVolumeDown: 'F8', AudioVolumeUp: 'F9', Sleep: 'F10',
+};
+export const topRowKey = (code: string): FKey | null => TOP_ROW_ALIASES[code] ?? null;

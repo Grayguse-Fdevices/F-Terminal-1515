@@ -12,6 +12,7 @@ import { api } from '../api';
 import { setNight, toggleComsKill } from '../fkeyDispatch';
 import { MAX_USERS } from '../../core/limits';
 import { CompanionDevices } from './sysfunc/Companions';
+import { Maintenance } from './sysfunc/Maintenance';
 import { applyScheme } from '../scheme';
 import { uid } from '../useJsonFile';
 import { contrastRatio, DEFAULT_SCHEME, MIN_CONTRAST, usable, type Scheme } from '../../core/colour';
@@ -20,7 +21,7 @@ import type { AdapterSummary, SysInfo } from '../../core/ipcContract';
 import type { PublicUser } from '../../core/auth';
 import { APPS } from './registry';
 
-type Section = 'system' | 'display' | 'units' | 'keys' | 'users' | 'companions' | 'info';
+type Section = 'system' | 'display' | 'units' | 'keys' | 'users' | 'companions' | 'maint' | 'info';
 const encode = (a: UserKeyAction) => (a.type === 'open-app' ? `open-app:${a.app}` : a.type);
 function decode(v: string): UserKeyAction {
   if (v.startsWith('open-app:')) return { type: 'open-app', app: v.slice(9) as never };
@@ -57,6 +58,8 @@ export function SysFunc({ slots, active }: AppProps) {
   const [sharedOk, setSharedOk] = useState<boolean | null>(null);
   const [initKey, setInitKey] = useState('');
   const volTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [linux, setLinux] = useState(false);
+  useEffect(() => { void api.sys.platform().then((p) => setLinux(p.kind === 'linux-terminal')).catch(() => setLinux(false)); }, []);
 
   useEffect(() => {
     if (!active) return;
@@ -114,13 +117,14 @@ export function SysFunc({ slots, active }: AppProps) {
         <div className="row">
           <ConfirmButton label="SHUT DOWN PC" confirmLabel="CONFIRM SHUT DOWN" testid="sys-shutdown" onConfirm={async () => { const r = await api.sys.power('shutdown'); toast(r.detail, r.ok ? 'warn' : 'error'); }} />
           <ConfirmButton label="RESTART PC" confirmLabel="CONFIRM RESTART" onConfirm={async () => { const r = await api.sys.power('restart'); toast(r.detail, r.ok ? 'warn' : 'error'); }} />
-          <ConfirmButton label="EXIT GRAYGUSE" confirmLabel="CONFIRM EXIT" testid="exit-grayguse" onConfirm={() => void api.sys.quit()} />
+          <ConfirmButton label={linux ? 'RESTART GRAYGUSE' : 'EXIT GRAYGUSE'} confirmLabel={linux ? 'CONFIRM RESTART' : 'CONFIRM EXIT'} testid="exit-grayguse" onConfirm={() => void api.sys.quit()} />
         </div>
-        {[['Screen timeout', '5 min'], ['Keyboard backlight', 'OFF'], ['Date & time', 'AUTO (GPS/NTP)'], ['Power profile', 'BALANCED']].map(([k, v]) => (
+        {linux && <><span>Date &amp; time</span><div className="c-grey">AUTOMATIC (NETWORK TIME) · {Intl.DateTimeFormat().resolvedOptions().timeZone}</div></>}
+        {!linux && [['Screen timeout', '5 min'], ['Keyboard backlight', 'OFF'], ['Date & time', 'AUTO (GPS/NTP)'], ['Power profile', 'BALANCED']].map(([k, v]) => (
           <span key={k} style={{ display: 'contents' }}><span>{k} <span className="star">*</span></span><div><button className="btn" disabled>{v}</button></div></span>
         ))}
       </div>
-      <p className="c-grey small"><span className="star">*</span> Linux placeholder – controlled by the Linux build; not available on the Windows testbench.</p>
+      {!linux && <p className="c-grey small"><span className="star">*</span> Linux placeholder – controlled by the Linux build; not available on the Windows testbench.</p>}
     </div>
   );
 
@@ -225,11 +229,11 @@ export function SysFunc({ slots, active }: AppProps) {
     </div>
   );
 
-  const sections: Array<[Section, string]> = [['system', 'System'], ['display', 'Colour scheme'], ['units', 'Units'], ['keys', 'F9 key'], ['users', 'Users'], ['companions', 'Companion devices'], ['info', 'System info']];
+  const sections: Array<[Section, string]> = [['system', 'System'], ['display', 'Colour scheme'], ['units', 'Units'], ['keys', 'F9 key'], ['users', 'Users'], ['companions', 'Companion devices'], ...(isAdmin ? [['maint', 'Maintenance'] as [Section, string]] : []), ['info', 'System info']];
   return (
     <AppFrame
       slots={slots} title="SysFunc Admin" icon={<IconPerson />}
-      main={section === 'system' ? system : section === 'display' ? display : section === 'units' ? units : section === 'keys' ? keys : section === 'users' ? usersView : section === 'companions' ? <CompanionDevices active={active} /> : infoView}
+      main={section === 'system' ? system : section === 'display' ? display : section === 'units' ? units : section === 'keys' ? keys : section === 'users' ? usersView : section === 'companions' ? <CompanionDevices active={active} /> : section === 'maint' && isAdmin ? <Maintenance active={active} /> : infoView}
       side={<>
         <h3>Settings</h3>
         <div className="conn-list">

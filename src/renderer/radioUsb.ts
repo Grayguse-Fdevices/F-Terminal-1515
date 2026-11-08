@@ -2,10 +2,11 @@
  * USB radio interface (Beta 4): a USB audio interface + serial PTT line between the terminal and a handheld
  * (e.g. Digirig Mobile + Baofeng). Receive: the interface's audio input is monitored; when the level stays above
  * the squelch, the transmission is recorded and transcribed on the terminal. Transmit: F4 / PUSH TO TALK keys
- * RTS on the serial port and routes the terminal microphone to the interface's audio output; the transmission
+ * the PTT line (AIOC: DTR; Digirig: RTS) and routes the terminal microphone to the interface's audio output; the transmission
  * is transcribed too. The radio's channel is set on the radio itself (programming over USB comes later).
  */
 import { api } from './api';
+import { pttSignals } from '../core/radio/ptt';
 import { initialSquelch, squelchRms, squelchStep, toPcm16k, type SquelchState } from '../core/radio/squelch';
 
 export interface RadioIoStatus {
@@ -13,7 +14,7 @@ export interface RadioIoStatus {
   level: number; rx: boolean; tx: boolean; transcribing: number;
 }
 export interface RadioClip { dir: 'RX' | 'TX'; at: number; seconds: number; text: string; error?: string }
-export interface RadioIoConfig { inputId: string; outputId: string; squelch: number; monitor: boolean; transcribe: boolean; serial: boolean }
+export interface RadioIoConfig { inputId: string; outputId: string; squelch: number; monitor: boolean; transcribe: boolean; serial: boolean; ptt?: 'aioc' | 'rts' }
 
 interface SerialPortLike { open(o: { baudRate: number }): Promise<void>; close(): Promise<void>; setSignals(s: { requestToSend?: boolean; dataTerminalReady?: boolean }): Promise<void> }
 
@@ -105,7 +106,7 @@ class RadioUsb {
   /** PTT. Called by the PTT state machine (WAIT → keyed; tail → unkeyed). */
   async key(on: boolean) {
     if (!this.status.running) return;
-    try { await this.port?.setSignals({ requestToSend: on }); } catch (e) { this.set({ serial: 'error', detail: `PTT: ${String(e)}` }); }
+    try { await this.port?.setSignals(pttSignals(this.cfg?.ptt, on)); } catch (e) { this.set({ serial: 'error', detail: `PTT: ${String(e)}` }); }
     this.set({ tx: on });
     if (on && !this.tx && this.cfg) {
       try {
@@ -148,7 +149,7 @@ class RadioUsb {
 
   async stop() {
     if (this.tx) await this.key(false);
-    try { await this.port?.setSignals({ requestToSend: false }); await this.port?.close(); } catch { /* already closed */ }
+    try { await this.port?.setSignals(pttSignals(this.cfg?.ptt, false)); await this.port?.close(); } catch { /* already closed */ }
     this.port = null;
     this.proc?.disconnect(); this.proc = null;
     this.input?.getTracks().forEach((t) => t.stop()); this.input = null;

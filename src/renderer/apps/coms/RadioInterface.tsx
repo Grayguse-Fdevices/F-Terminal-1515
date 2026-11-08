@@ -33,7 +33,7 @@ export function RadioInterfacePanel() {
 
   const connect = async () => {
     const s = settings;
-    const r = await radioUsb.start({ inputId: s.radioInputId, outputId: s.radioOutputId, squelch: s.radioSquelch, monitor: s.radioMonitor, transcribe: s.radioTranscribe, serial: true });
+    const r = await radioUsb.start({ inputId: s.radioInputId, outputId: s.radioOutputId, squelch: s.radioSquelch, monitor: s.radioMonitor, transcribe: s.radioTranscribe, serial: true, ptt: s.radioPtt });
     toast(r.running ? `RADIO INTERFACE CONNECTED${r.serial === 'ok' ? ' · PTT READY' : ''}` : `RADIO INTERFACE: ${r.detail}`, r.running && r.serial === 'ok' ? 'info' : 'warn', 5000);
     refresh();
   };
@@ -61,6 +61,11 @@ export function RadioInterfacePanel() {
             <select className="field" value={settings.radioOutputId} onChange={(e) => void save({ radioOutputId: e.target.value })} data-testid="rio-output">
               <option value="">Default output</option>
               {devs.outputs.map((d) => <option key={d.deviceId} value={d.deviceId}>{d.label || `Output ${d.deviceId.slice(0, 6)}`}</option>)}
+            </select></label>
+          <label className="rio-field">PTT
+            <select className="field" value={settings.radioPtt} disabled={st.running} onChange={(e) => void save({ radioPtt: e.target.value as 'aioc' | 'rts' })} data-testid="rio-ptt">
+              <option value="aioc">AIOC cable (DTR)</option>
+              <option value="rts">Digirig / USB-serial (RTS)</option>
             </select></label>
           <div className="row" style={{ marginTop: '0.5rem' }}>
             {st.running

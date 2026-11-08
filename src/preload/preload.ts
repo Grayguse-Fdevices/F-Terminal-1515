@@ -38,6 +38,12 @@ const api: GrayGuseApi = {
     list: () => inv('users:list'),
     create: (u, p, k, a) => inv('users:create', u, p, k, a),
   },
+  maint: {
+    info: () => inv('maint:info'),
+    scan: () => inv('maint:scan'),
+    apply: (d) => inv('maint:apply', d),
+    console: (u, p) => inv('maint:console', u, p),
+  },
   shared: {
     status: () => inv('shared:status'),
     initContacts: (k) => inv('shared:initContacts', k),
@@ -145,6 +151,8 @@ const api: GrayGuseApi = {
   fs: {
     roots: () => inv('fs:roots'),
     removable: () => inv('fs:removable'),
+    eject: (p) => inv('fs:eject', p),
+    onRemovableChanged: (cb) => on('gg:removable-changed', cb),
     list: (d) => inv('fs:list', d),
     readText: (p) => inv('fs:readText', p),
     writeText: (p, t) => inv('fs:writeText', p, t),

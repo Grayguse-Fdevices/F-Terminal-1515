@@ -5,26 +5,31 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, net, powerSaveBlocker, webContents, type WebContents } from 'electron';
 import { ALL_RIGHTS, SignInGuard, UserStore, ProvisionError } from '../core/auth';
-import { isFKey } from '../core/fkeys';
+import { isFKey, topRowKey } from '../core/fkeys';
 import { loadJson, saveJson } from '../core/storage';
 import { DEFAULT_SETTINGS, sanitiseSettings, type Settings } from '../core/settings';
 import { nightTarget } from '../core/status';
 import type { AuthState, ComsKillResult, FKeyEvent, SessionInfo, SignInResponse } from '../core/ipcContract';
 import type { RadioSelection } from '../core/radio/common';
 import type { LlmMessage } from '../core/llm';
-import type { SystemStatusProvider } from '../hal/interfaces';
+import type { GpsProvider, SystemStatusProvider } from '../hal/interfaces';
+import { SerialGps } from '../hal/linux/serialGps';
 import { MockSatReceiver, MockUavLink, NoGps, NoWeatherSensor, SimulatedRadio, UnsupportedLeds } from '../hal/mock/mockDevices';
 import { runDownload, type AreasDoc } from './imagery/downloader';
 import type { ImageryInfo } from '../core/ipcContract';
 import { UnavailableStatusProvider } from '../hal/unavailableStatus';
 import { WindowsStatusProvider } from '../hal/windows/windowsStatus';
+import { LinuxStatusProvider } from '../hal/linux/linuxStatus';
+import { LinuxNetworkControl } from '../hal/linux/linuxNetwork';
 import { PlaceholderNetworkControl, WindowsNetworkControl, type NetworkControl } from '../hal/network';
 import { Logger } from './logger';
 import { resolvePaths, resourcePath } from './paths';
 import { BrowserHost } from './browser';
 import { clampStick, type TerminalMsg } from '../core/uav/protocol';
 import { UavLinkServer } from './uavlink/server';
-import { isLinuxTerminal, PassphraseGuard, verifyDiskPassphrase, zeroiseDisk } from './linux/terminal';
+import { isLinuxTerminal, PassphraseGuard, runRoot, verifyDiskPassphrase, zeroiseDisk } from './linux/terminal';
+import { applyPackage, scanUpdates, setSystemTimeZone, terminalId, UPDATE_KEY } from './linux/updates';
+import { AutoMounter } from './linux/automount';
 import { SpeechService } from './speech';
 import { CompanionServer } from './companion/server';
 import type { KdeEvent } from './kdeconnect/service';
@@ -65,6 +70,21 @@ const windowed = process.argv.includes('--windowed') || process.env.GRAYGUSE_WIN
 /** GrayGuse 1.1 on the Linux terminal (Debian kiosk). */
 const linuxTerminal = isLinuxTerminal();
 const zeroGuard = new PassphraseGuard();
+/** Removable media on the kiosk (no desktop automounter). */
+const autoMount = linuxTerminal ? new AutoMounter((m) => log.info(`usb: ${m}`), () => win?.webContents.send('gg:removable-changed')) : null;
+/** Terminal-side record of applied signed updates and per-user settings they set (e.g. time zone). */
+interface TerminalState { applied: string[]; userTimeZones: Record<string, string> }
+let termState: TerminalState = { applied: [], userTimeZones: {} };
+const termStatePath = () => path.join(paths.data, 'terminal-state.json');
+const DEFAULT_TZ = 'Australia/Sydney';
+let currentTz: string | null = null;
+async function applyUserTimeZone(userNumber: number | null) {
+  if (!linuxTerminal) return;
+  const tz = (userNumber !== null && termState.userTimeZones[String(userNumber)]) || DEFAULT_TZ;
+  if (tz === currentTz) return;
+  const r = await setSystemTimeZone(tz);
+  if (r.code === 0) { currentTz = tz; log.info(`time zone ${tz}`); } else log.warn(`time zone ${tz}: ${r.err.trim()}`);
+}
 
 const users = new UserStore(paths.users);
 const guard = new SignInGuard();
@@ -74,15 +94,18 @@ let settings: Settings = DEFAULT_SETTINGS;
 
 const status: SystemStatusProvider = process.platform === 'win32'
   ? new WindowsStatusProvider(resourcePath('sysinfo-win.ps1'), (m) => log.warn(m))
-  : new UnavailableStatusProvider(`No ${process.platform} status adapter in this beta (Windows testbench only)`);
+  : linuxTerminal ? new LinuxStatusProvider()
+    : new UnavailableStatusProvider(`No ${process.platform} status adapter outside the GrayGuse terminal`);
 /** Separate helper process for slow network operations (scans, pairing) so the status bar never stalls. */
 const netHelper = process.platform === 'win32' ? new WindowsStatusProvider(resourcePath('sysinfo-win.ps1'), (m) => log.warn(`net helper: ${m}`)) : null;
-const network: NetworkControl = netHelper ? new WindowsNetworkControl((c, a) => netHelper.request(c, a)) : new PlaceholderNetworkControl();
+const network: NetworkControl = netHelper ? new WindowsNetworkControl((c, a) => netHelper.request(c, a))
+  : linuxTerminal ? new LinuxNetworkControl() : new PlaceholderNetworkControl();
 const uav = new MockUavLink();
 const radio = new SimulatedRadio();
 const sat = new MockSatReceiver();
 const leds = new UnsupportedLeds();
-const gps = new NoGps();
+const serialGps = linuxTerminal ? new SerialGps((m) => log.info(m)) : null;
+const gps: GpsProvider = serialGps ?? new NoGps();
 const weatherSensor = new NoWeatherSensor();
 let imageryCtl: AbortController | null = null;
 const comsKill = new ComsKill();
@@ -173,8 +196,9 @@ app.on('child-process-gone', (_e, d) => log.error(`${d.type} process gone: ${d.r
  */
 function hookFKeys(wc: WebContents) {
   wc.on('before-input-event', (event, input) => {
-    const key = isFKey(input.key) ? input.key : isFKey(input.code) ? input.code : null;
+    const key = isFKey(input.key) ? input.key : isFKey(input.code) ? input.code : linuxTerminal ? topRowKey(input.code) : null;
     if (!key) return;
+    if (!isFKey(input.key) && !isFKey(input.code)) event.preventDefault(); // top-row alias: no media action as well
     if (input.type !== 'keyDown' && input.type !== 'keyUp') return;
     if (input.type === 'keyUp') event.preventDefault();
     const e: FKeyEvent = { key, phase: input.type === 'keyDown' ? 'down' : 'up', repeat: !!input.isAutoRepeat };
@@ -210,13 +234,13 @@ function createWindow() {
   });
   browser.attachGuard(win);
   // Radio interface PTT: Web Serial in the UI. Pick the saved port, else the usual USB-serial chips
-  // (Digirig = CP210x; also CH340, FTDI, Prolific), else the first port.
+  // (AIOC = 1209:7388; Digirig = CP210x; also CH340, FTDI, Prolific), else the first port. Never a GPS receiver.
   win.webContents.session.on('select-serial-port', (event, ports, _wc, callback) => {
     event.preventDefault();
     const hint = settings.radioSerialHint;
     const pick = ports.find((p) => hint && (p.portName === hint || p.displayName === hint))
-      ?? ports.find((p) => ['10c4', '1a86', '0403', '067b'].includes(String(p.vendorId ?? '').toLowerCase()))
-      ?? ports[0];
+      ?? ports.find((p) => ['1209', '10c4', '1a86', '0403', '067b'].includes(String(p.vendorId ?? '').toLowerCase()))
+      ?? ports.find((p) => !/u-blox|gps|gnss/i.test(`${p.displayName ?? ''} ${p.portName}`) && String(p.vendorId ?? '').toLowerCase() !== '1546');
     log.info(`radio serial: ${ports.length} port(s); using ${pick ? `${pick.portName} ${pick.displayName ?? ''}` : 'none'}`);
     callback(pick?.portId ?? '');
   });
@@ -339,6 +363,7 @@ function registerIpc() {
       currentSession = { userNumber: r.user.number, rights: r.user.rights, startedAt: Date.now() };
       log.info(`sign-in: user ${r.user.number}`);
       void startUserServices();
+      void applyUserTimeZone(r.user.number);
       return { ok: true, session: currentSession };
     }
     const f = guard.recordFailure();
@@ -359,6 +384,7 @@ function registerIpc() {
     llm.stop();
     await browser.clear();
     await radio.pttUp();
+    void applyUserTimeZone(null);
   });
 
   // ---- system
@@ -424,7 +450,8 @@ function registerIpc() {
     // Stop everything that could write while the keys are destroyed.
     stopUserServices(); llm.stop(); medical.lock(); contacts.lock(); uavLink.stop(); companion.stop();
     win?.webContents.send('gg:zeroising');
-    const r = await zeroiseDisk(); // powers off on success
+    const r = await zeroiseDisk(); // helper erases the keys, then powers off
+    if (r.code === 0) { log.warn('zeroise: disk keys destroyed – powering off'); return { ok: true, mode: 'wipe' }; }
     log.error(`zeroise helper failed (${r.code}): ${r.err.slice(0, 300)}`);
     return { ok: false, error: `ZEROISE FAILED (${r.code}) – SEE TECHNICIAN` };
   });
@@ -468,6 +495,54 @@ function registerIpc() {
   // ---- users (admin only) & shared keys
   const requireAdmin = () => { const s = requireSession(); if (!users.isAdmin(s.userNumber)) throw new Error('ADMIN ONLY'); return s; };
   ipcMain.handle('users:list', () => { requireAdmin(); return users.listUsers(); });
+
+  // ---- maintenance (admin only; real on the Linux terminal)
+  const updateCtx = () => ({ version: app.getVersion(), applied: termState.applied });
+  ipcMain.handle('maint:info', async () => {
+    requireAdmin();
+    let keyInstalled = false; try { keyInstalled = fs.existsSync(process.env.GRAYGUSE_UPDATE_KEY ?? UPDATE_KEY); } catch { /* no */ }
+    return { terminal: linuxTerminal, terminalId: linuxTerminal ? terminalId() : 'WINDOWS BETA', version: app.getVersion(), keyInstalled, applied: [...termState.applied], userTimeZones: { ...termState.userTimeZones }, defaultTimeZone: DEFAULT_TZ };
+  });
+  ipcMain.handle('maint:scan', async () => {
+    requireAdmin();
+    if (autoMount) await autoMount.tick();
+    const found = await scanUpdates(ggfs.removableRoots().map((r) => r.path), updateCtx());
+    return found.map((f) => ({ dir: f.dir, id: f.manifest?.id ?? null, description: f.manifest?.description ?? '', created: f.manifest?.created ?? '', terminal: f.manifest?.terminal ?? '',
+      packageVersion: f.manifest?.package?.version ?? null, userSettings: f.manifest?.userSettings ?? [], signature: f.signature, applicable: f.applicable, reason: f.reason }));
+  });
+  ipcMain.handle('maint:apply', async (_e, dir: string) => {
+    requireAdmin();
+    if (!linuxTerminal) return { ok: false, detail: 'UPDATES FROM USB ARE FOR THE LINUX TERMINAL. WINDOWS BETA: RUN THE NEW INSTALLER.' };
+    const allowed = ggfs.removableRoots().map((r) => path.resolve(r.path));
+    const d = path.resolve(String(dir));
+    if (!allowed.some((r) => path.dirname(d) === r)) return { ok: false, detail: 'NOT AN UPDATE FOLDER ON A REMOVABLE DRIVE' };
+    const [f] = await scanUpdates([path.dirname(d)], updateCtx());
+    if (!f?.manifest || !f.applicable) return { ok: false, detail: f?.reason || 'NO UPDATE FOUND' };
+    const m = f.manifest;
+    for (const u of m.userSettings ?? []) if (u.timeZone) termState.userTimeZones[String(u.user)] = u.timeZone;
+    termState.applied = [...termState.applied, m.id].slice(-200);
+    await saveJson(termStatePath(), termState);
+    log.info(`update ${m.id} accepted (${m.package ? `package ${m.package.version}` : 'settings only'})`);
+    if (currentSession) void applyUserTimeZone(currentSession.userNumber);
+    if (!m.package) return { ok: true, detail: `${m.id} APPLIED` };
+    stopUserServices();
+    const r = await applyPackage(d); // reboots on success
+    if (r.code !== 0) {
+      termState.applied = termState.applied.filter((x) => x !== m.id); await saveJson(termStatePath(), termState);
+      log.error(`update ${m.id} install failed: ${r.err.trim()}`);
+      return { ok: false, detail: `INSTALL FAILED: ${(r.err.trim() || r.out.trim()).split('\n').pop()?.slice(0, 160) ?? ''}` };
+    }
+    return { ok: true, detail: `${m.id} INSTALLED – RESTARTING` };
+  });
+  ipcMain.handle('maint:console', async (_e, username: string, password: string) => {
+    const s = requireAdmin();
+    if (!linuxTerminal) return { ok: false, detail: 'THE MAINTENANCE CONSOLE IS PART OF THE LINUX TERMINAL' };
+    const v = await users.verify(String(username), String(password));
+    if (v.result !== 'ok' || v.user.number !== s.userNumber) { log.warn('maintenance console: admin re-check failed'); return { ok: false, detail: 'ADMIN USERNAME OR PASSWORD INCORRECT' }; }
+    log.warn(`maintenance console opened by user ${s.userNumber}`);
+    const r = await runRoot(['maintenance'], undefined, 15_000);
+    return r.code === 0 ? { ok: true, detail: 'MAINTENANCE CONSOLE ON CTRL+ALT+F2 – RETURN WITH CTRL+ALT+F1' } : { ok: false, detail: r.err.trim() || 'HELPER FAILED' };
+  });
   ipcMain.handle('users:create', async (_e, u: string, p: string, k: string, adminKey: string) => {
     const s = requireAdmin();
     let grant: Record<string, Buffer> = {};
@@ -682,7 +757,9 @@ function registerIpc() {
   // ---- files
   ipcMain.handle('browser:clear', authed(() => browser.clear()));
   ipcMain.handle('fs:roots', authed(() => ggfs.roots()));
+  ipcMain.handle('fs:eject', authed(async (p: string) => (autoMount ? autoMount.eject(String(p)) : { ok: false, detail: 'REMOVE THE DRIVE WITH THE OPERATING SYSTEM' })));
   ipcMain.handle('fs:removable', authed(async () => {
+    if (autoMount) await autoMount.tick();
     if (!netHelper) return ggfs.removableRoots();
     try {
       const r = await netHelper.request('drives', {}, 15000) as { drives?: { letter: string; label: string }[] };
@@ -772,6 +849,14 @@ app.whenReady().then(async () => {
       // Browser tabs (<webview>) get their own handler (BrowserHost): link → new tab, scripted pop-ups blocked.
       if (wc.getType() !== 'webview') wc.setWindowOpenHandler(() => ({ action: 'deny' }));
     });
+    if (linuxTerminal) {
+      const t = await loadJson(termStatePath(), (v): v is TerminalState => typeof v === 'object' && v !== null && Array.isArray((v as TerminalState).applied));
+      if (t.status === 'ok') termState = { applied: t.data.applied.filter((x) => typeof x === 'string'), userTimeZones: typeof t.data.userTimeZones === 'object' && t.data.userTimeZones ? t.data.userTimeZones : {} };
+      autoMount?.start();
+      serialGps?.start();
+      void applyUserTimeZone(null);
+      log.info(`Linux terminal ${terminalId()}`);
+    }
     registerIpc();
   } catch (e) {
     startupError = e;
@@ -790,6 +875,8 @@ app.on('will-quit', () => {
   contacts.lock();
   status.dispose();
   netHelper?.dispose();
+  autoMount?.stop();
+  serialGps?.stop();
   log.info('GrayGuse shut down');
   log.close();
 });
