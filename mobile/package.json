@@ -1,7 +1,7 @@
 {
   "name": "grayguse-mobile",
   "private": true,
-  "version": "0.4.0-beta.4",
+  "version": "1.1.0",
   "description": "GrayGuse Terminal Lite and FT1515 (Android, Capacitor)",
   "type": "module",
   "scripts": {

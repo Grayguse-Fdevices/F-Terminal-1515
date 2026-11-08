@@ -7,8 +7,8 @@ android {
         applicationId "au.grayguse.terminallite"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 4
-        versionName "0.4.0-beta.4"
+        versionCode 110
+        versionName "1.1.0"
         // DJI App Key (developer.dji.com, bound to the package name). Put DJI_API_KEY_LITE=... in
         // android/local.properties – never commit it.
         manifestPlaceholders = [djiApiKey: localProp('DJI_API_KEY_LITE', '')]
@@ -51,8 +51,22 @@ android {
         jniLibs { useLegacyPackaging = true; keepDebugSymbols += ['*/*/libconstants.so', '*/*/libdji_innertools.so', '*/*/libdjibase.so', '*/*/libDJICSDKCommon.so', '*/*/libDJIFlySafeCore-CSDK.so', '*/*/libdjifs_jni-CSDK.so', '*/*/libDJIRegister.so', '*/*/libdjisdk_jni.so', '*/*/libDJIUpgradeCore.so', '*/*/libDJIUpgradeJNI.so', '*/*/libDJIWaypointV2Core-CSDK.so', '*/*/libdjiwpv3.so', '*/*/libFlightRecordEngine.so', '*/*/libvideo-framing.so', '*/*/libwaes.so', '*/*/libagora-rtsa-sdk.so', '*/*/libc++.so', '*/*/libc++_shared.so', '*/*/libmrtc_28181.so', '*/*/libmrtc_agora.so', '*/*/libmrtc_core.so', '*/*/libmrtc_core_jni.so', '*/*/libmrtc_data.so', '*/*/libmrtc_log.so', '*/*/libmrtc_onvif.so', '*/*/libmrtc_rtmp.so', '*/*/libmrtc_rtsp.so'] }
         resources { excludes += ['META-INF/rxjava.properties'] }
     }
+    // Release signing key: RELEASE_STORE_FILE / RELEASE_STORE_PASSWORD / RELEASE_KEY_ALIAS / RELEASE_KEY_PASSWORD
+    // in android/local.properties (never committed). Every later version must be signed with the SAME key.
+    signingConfigs {
+        release {
+            def store = localProp('RELEASE_STORE_FILE', '')
+            if (store) {
+                storeFile file(store)
+                storePassword localProp('RELEASE_STORE_PASSWORD', '')
+                keyAlias localProp('RELEASE_KEY_ALIAS', 'grayguse')
+                keyPassword localProp('RELEASE_KEY_PASSWORD', '')
+            }
+        }
+    }
     buildTypes {
         release {
+            if (localProp('RELEASE_STORE_FILE', '')) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

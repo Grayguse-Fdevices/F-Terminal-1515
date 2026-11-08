@@ -1,7 +1,7 @@
 /**
  * GrayGuse Terminal Lite – landscape, starts in Night. Apps: UAV Cockpit (DJI via this phone), Maps Offline,
  * Image Analyse, Office, Medical Logs (sync with the terminal). Everything else is on the terminal and in FT1515.
- * Bottom bar = function buttons (F1 Quiet, F2 Night, F3 Isolate, F5 UAV, F6 Maps, F7 Image, F8 Office, Medical, F12 Zeroise).
+ * Bottom bar = function buttons (F1 Quiet, F2 Night, F3 Isolate, F5 UAV, F6 Maps, F7 Image, F8 Office, Medical, F10 Zeroise).
  */
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { device, files, isNative, scanQr, storage } from '../shared/platform';

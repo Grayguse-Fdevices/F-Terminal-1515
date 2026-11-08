@@ -79,7 +79,7 @@ function ZeroiseButton({ onConfirm }: { onConfirm: () => void }) {
   return (
     <>
       <button className="zero" onPointerDown={start} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop} data-testid="fn-zeroise">
-        <b>F12</b>{holding ? `HOLD ${Math.max(0, 3 - holding / 1000).toFixed(1)} s` : 'ZEROISE'}
+        <b>F10</b>{holding ? `HOLD ${Math.max(0, 3 - holding / 1000).toFixed(1)} s` : 'ZEROISE'}
       </button>
       {confirm && (
         <div className="dialog-back" data-testid="m-zeroise">
