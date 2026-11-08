@@ -1,7 +1,6 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
-// One Android project, two apps (product flavours): "lite" = GrayGuse Terminal Lite, "ft1515" = FT1515.
-// The web layer for each comes from dist/lite and dist/ft1515 (see android/app/build.gradle sourceSets).
+// One Android app: GrayGuse Terminal Lite (flavour "lite"). Its web layer comes from dist/lite (android/app/build.gradle).
 const config: CapacitorConfig = {
   appId: 'au.grayguse.terminallite',
   appName: 'GrayGuse Terminal Lite',

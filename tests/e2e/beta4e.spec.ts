@@ -24,7 +24,7 @@ async function pairCode(page: Page) {
   return (await page.getByTestId('comp-pair-payload').textContent())!;
 }
 
-test('Phone apps: Lite pairs, signs in via the terminal, syncs encrypted medical logs; FT1515 shows the live overview and messages', async () => {
+test('GrayGuse Terminal Lite 26.1.1: pairs, signs in via the terminal, syncs encrypted medical logs, terminal overview from TERMINAL ONLINE', async () => {
   const e = tempEnv();
   const { app, page } = await launch(e, { GRAYGUSE_UAV_HOST: '127.0.0.1' });
   await provision(page); await signIn(page); await dismissContactsSetup(page);
@@ -36,7 +36,7 @@ test('Phone apps: Lite pairs, signs in via the terminal, syncs encrypted medical
   await expect(page.getByTestId('med-list')).toContainText('Casualty Bravo');
   await openApp(page, 'sysfunc'); await page.getByTestId('sys-sec-companions').click();
 
-  const lite = await serve(path.join(MOBILE, 'lite')), ft = await serve(path.join(MOBILE, 'ft1515'));
+  const lite = await serve(path.join(MOBILE, 'lite'));
   const browser = await chromium.launch({ executablePath: fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined, args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const ctx = await browser.newContext({ viewport: { width: 915, height: 412 }, deviceScaleFactor: 2, ignoreHTTPSErrors: true, hasTouch: true });
   try {
@@ -49,7 +49,7 @@ test('Phone apps: Lite pairs, signs in via the terminal, syncs encrypted medical
     await expect(ph.locator('.gg')).toHaveClass(/night/); // starts in Night
     await shot(ph, 'b4-lite-signin');
     await ph.getByTestId('lite-pair').click();
-    await expect(ph.getByTestId('m-link')).toHaveText('TERMINAL ONLINE', { timeout: 15_000 });
+    await expect(ph.getByTestId('m-link')).toContainText('TERMINAL ONLINE', { timeout: 15_000 });
     await expect(page.getByTestId('comp-devices')).toContainText('TERMINAL LITE');
     await ph.getByTestId('lite-user').fill(TEST_USER.username);
     await ph.getByTestId('lite-pass').fill('wrong');
@@ -91,25 +91,21 @@ test('Phone apps: Lite pairs, signs in via the terminal, syncs encrypted medical
     await shot(ph, 'b4-lite-office');
     await ph.getByTestId('fn-maps').click(); await ph.waitForTimeout(2500); await shot(ph, 'b4-lite-maps');
 
-    // ---- FT1515
-    await openApp(page, 'sysfunc'); await page.getByTestId('sys-sec-companions').click();
-    code = await pairCode(page);
-    const f = await ctx.newPage();
-    f.on('dialog', (d) => void (d.type() === 'prompt' ? d.accept(code) : d.accept()));
-    await f.goto(ft.url);
-    await f.getByTestId('ft-pair').click();
-    await expect(f.getByTestId('ft-overview')).toBeVisible({ timeout: 15_000 });
+    // ---- Terminal overview inside Lite (formerly the FT1515 app): TERMINAL ONLINE › live feed
+    await ph.getByTestId('m-link').click();
+    await expect(ph.getByTestId('ft-overview')).toBeVisible({ timeout: 15_000 });
+    await expect(ph.getByTestId('ov-phones')).toContainText('(this phone)');
     await openApp(page, 'coms'); await page.getByTestId('box-UHF').click();
-    await expect.poll(async () => f.getByTestId('ft-channel').textContent(), { timeout: 15_000 }).toContain('CH');
-    await f.getByTestId('fn-night').click();
-    await shot(f, 'b4-ft1515');
-    // Zeroise on the phone: hold 3 s, confirm → pairing gone
-    const z = f.getByTestId('fn-zeroise'); const b = (await z.boundingBox())!;
-    await f.mouse.move(b.x + 10, b.y + 10); await f.mouse.down(); await f.waitForTimeout(3300); await f.mouse.up();
-    await f.getByTestId('m-zeroise-confirm').click();
-    await expect(f.getByTestId('ft-unpaired')).toBeVisible();
+    await expect.poll(async () => ph.getByTestId('ft-channel').textContent(), { timeout: 15_000 }).toContain('CH');
+    await shot(ph, 'm2-lite-terminal');
+    // Zeroise on the phone: hold 3 s, confirm → signed out, pairing gone
+    const z = ph.getByTestId('fn-zeroise'); const b = (await z.boundingBox())!;
+    await ph.mouse.move(b.x + 10, b.y + 10); await ph.mouse.down(); await ph.waitForTimeout(3300); await ph.mouse.up();
+    await ph.getByTestId('m-zeroise-confirm').click();
+    await expect(ph.getByTestId('lite-signin')).toBeVisible();
+    await expect(ph.getByTestId('lite-pair')).toBeVisible();
   } finally {
-    await browser.close(); lite.close(); ft.close();
+    await browser.close(); lite.close();
     await app.close();
   }
 });

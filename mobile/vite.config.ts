@@ -2,9 +2,9 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
 
-// Two apps from one code base: `vite build --mode lite` and `--mode ft1515`.
+// GrayGuse Terminal Lite (26.1.1 includes the terminal overview that was the FT1515 app).
 export default defineConfig(({ mode }) => {
-  const app = mode === 'ft1515' ? 'ft1515' : 'lite';
+  const app = 'lite'; void mode;
   return {
     root: path.resolve(__dirname, 'src', app),
     base: './',

@@ -38,7 +38,7 @@ export function NightFilter() {
   );
 }
 
-export function StatusBar({ link, user, extra }: { link: LinkStatus; user: string | null; extra?: ReactNode }) {
+export function StatusBar({ link, user, extra, onLink }: { link: LinkStatus; user: string | null; extra?: ReactNode; onLink?: () => void }) {
   const [now, setNow] = useState(new Date());
   const [batt, setBatt] = useState<{ percent: number; charging: boolean } | null>(null);
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(t); }, []);
@@ -51,7 +51,9 @@ export function StatusBar({ link, user, extra }: { link: LinkStatus; user: strin
       <div className="date">{p2(now.getDate())}{MON[now.getMonth()]}{now.getFullYear()}</div>
       <span className="grow" />
       {extra}
-      <span className={`pill ${link === 'online' ? 'ok' : link === 'isolated' ? 'bad' : ''}`} data-testid="m-link">{linkTxt}</span>
+      {onLink
+        ? <button className={`pill link ${link === 'online' ? 'ok' : link === 'isolated' ? 'bad' : ''}`} onClick={onLink} data-testid="m-link" title="Terminal overview">{linkTxt} ›</button>
+        : <span className={`pill ${link === 'online' ? 'ok' : link === 'isolated' ? 'bad' : ''}`} data-testid="m-link">{linkTxt}</span>}
       {user && <span className="pill">{user}</span>}
       <span className="pill">{batt ? `${batt.percent}%${batt.charging ? ' AC' : ''}` : '--%'}</span>
     </div>

@@ -7,8 +7,8 @@ android {
         applicationId "au.grayguse.terminallite"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 110
-        versionName "1.1.0"
+        versionCode 2611
+        versionName "26.1.1"
         // DJI App Key (developer.dji.com, bound to the package name). Put DJI_API_KEY_LITE=... in
         // android/local.properties – never commit it.
         manifestPlaceholders = [djiApiKey: localProp('DJI_API_KEY_LITE', '')]
@@ -30,19 +30,11 @@ android {
             resValue "string", "title_activity_main", "GrayGuse Terminal Lite"
             buildConfigField "boolean", "WITH_DJI", "true"
         }
-        ft1515 {
-            dimension "app"
-            applicationId "au.grayguse.ft1515"
-            resValue "string", "app_name", "FT1515"
-            resValue "string", "title_activity_main", "FT1515"
-            buildConfigField "boolean", "WITH_DJI", "false"
-        }
     }
     sourceSets {
         main { assets.srcDirs = [] } // Capacitor's copy is replaced by the per-app folders below
         // Each app's web layer (built by `npm run build` in mobile/).
         lite { assets.srcDirs = ['../../dist/lite-assets'] }
-        ft1515 { assets.srcDirs = ['../../dist/ft1515-assets'] }
     }
     buildFeatures { buildConfig = true }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }

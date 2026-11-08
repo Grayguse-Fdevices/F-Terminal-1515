@@ -19,7 +19,7 @@ async function pairPhone(page: Page, app: 'lite' | 'ft1515', name: string) {
   return { c, token: String(r.token), p };
 }
 
-test('Companion link: pair FT1515 + Lite by QR, live overview, Lite user sign-in and encrypted medical sync both ways, remove, F3', async () => {
+test('Companion link: Lite pairs by QR, FT1515 refused, live overview for signed-in users, encrypted medical sync both ways, remove, F3', async () => {
   const e = tempEnv();
   const { app, page } = await launch(e, { GRAYGUSE_UAV_HOST: '127.0.0.1' });
   await provision(page); await signIn(page); await dismissContactsSetup(page);
@@ -35,38 +35,44 @@ test('Companion link: pair FT1515 + Lite by QR, live overview, Lite user sign-in
   await page.getByTestId('med-save').click();
   await expect(page.getByTestId('med-list')).toContainText('Casualty Bravo');
 
-  // Pair FT1515
+  // 26.1.1: the separate FT1515 app is retired – pairing it is refused
   await openApp(page, 'sysfunc');
   await page.getByTestId('sys-sec-companions').click();
-  const ft = await pairPhone(page, 'ft1515', 'Pixel FT1515');
-  await expect(page.getByTestId('comp-devices')).toContainText('Pixel FT1515');
+  await page.getByTestId('comp-pair').click();
+  const pf = JSON.parse((await page.getByTestId('comp-pair-payload').textContent())!);
+  const old = new PhoneClient(pf.host, pf.port, pf.fp); await old.open();
+  old.send({ t: 'pair', code: pf.code, deviceId: 'ft1515-device-1', name: 'Pixel FT1515', app: 'ft1515', v: 1 });
+  await expect.poll(() => old.closed()).toBe(true);
+
+  // Pair GrayGuse Terminal Lite (second phone first: subscribed but not signed in → no overview yet)
+  const other = await pairPhone(page, 'lite', 'Phone Two');
+  await expect(page.getByTestId('comp-devices')).toContainText('Phone Two');
   await expect(page.getByTestId('comp-devices')).toContainText('ONLINE');
   await shot(page, 'b4-companions');
+  other.c.send({ t: 'subscribe' });
   // The code is single-use
-  const p2 = ft.p; const reuse = new PhoneClient(p2.host, p2.port, p2.fp); await reuse.open();
+  const p2 = other.p; const reuse = new PhoneClient(p2.host, p2.port, p2.fp); await reuse.open();
   reuse.send({ t: 'pair', code: p2.code, deviceId: 'x', name: 'Intruder', app: 'lite', v: 1 });
   await expect.poll(() => reuse.closed()).toBe(true);
-  // Live overview with messages and coms
-  ft.c.send({ t: 'subscribe' });
-  const ov = (await ft.c.next('overview')).d as Record<string, unknown>;
-  expect(ov).toMatchObject({ terminal: 'GrayGuse F-Terminal', signedIn: true, comsKilled: false });
-  // FT1515 has no access to user data
-  ft.c.send({ t: 'user-auth', username: TEST_USER.username, password: TEST_USER.password });
-  expect((await ft.c.next('error')).text).toBe('FT1515 HAS NO USER DATA ACCESS');
   // Reconnect with the device token (no code needed)
-  ft.c.close();
-  const again = new PhoneClient(ft.p.host, ft.p.port, ft.p.fp); await again.open();
-  again.send({ t: 'auth', deviceId: 'ft1515-device-1', token: ft.token, app: 'ft1515', v: 1 });
-  expect((await again.next('hello')).app).toBe('ft1515');
+  other.c.close();
+  const again = new PhoneClient(other.p.host, other.p.port, other.p.fp); await again.open();
+  again.send({ t: 'auth', deviceId: 'lite-device-1', token: other.token, app: 'lite', v: 1 });
+  expect((await again.next('hello')).app).toBe('lite');
   again.close();
 
   // Pair Lite and sign in as the same user
   const lite = await pairPhone(page, 'lite', 'Phone Lite');
+  lite.c.send({ t: 'subscribe' });
   lite.c.send({ t: 'user-auth', username: TEST_USER.username, password: 'wrong-pass' });
   expect(await lite.c.next('user')).toMatchObject({ ok: false, error: 'INCORRECT PASSWORD', attemptsLeft: 2 });
   lite.c.send({ t: 'user-auth', username: TEST_USER.username, password: TEST_USER.password });
   const u = await lite.c.next('user');
   expect(u.ok).toBe(true);
+  // Signed in → the live terminal overview (formerly FT1515), listing the connected phones
+  const ov = (await lite.c.next('overview')).d as Record<string, unknown> & { phones: Array<{ name: string; user: number | null; you: boolean }> };
+  expect(ov).toMatchObject({ terminal: 'GrayGuse F-Terminal', signedIn: true, comsKilled: false });
+  expect(ov.phones).toContainEqual({ name: 'Phone Lite', user: Number(u.userNumber), you: true });
   const owner = Number(u.userNumber);
   const key = (await unwrapDataKey(u.vault as VaultRecord, TEST_USER.key))!;
   expect(key).not.toBeNull();
@@ -99,6 +105,6 @@ test('Companion link: pair FT1515 + Lite by QR, live overview, Lite user sign-in
   await openApp(page, 'sysfunc');
   page.on('dialog', (d) => void d.accept());
   await page.getByTestId('comp-remove').first().click();
-  await expect(page.getByTestId('comp-devices')).not.toContainText('Pixel FT1515');
+  await expect(page.getByTestId('comp-devices')).not.toContainText('Phone Two');
   await app.close();
 });

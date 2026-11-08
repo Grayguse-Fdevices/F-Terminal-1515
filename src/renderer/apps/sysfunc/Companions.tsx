@@ -39,7 +39,7 @@ export function CompanionDevices({ active }: { active: boolean }) {
         <tbody>
           {(st?.devices ?? []).map((d) => (
             <tr key={d.id}>
-              <td>{d.name}</td><td>{d.app === 'ft1515' ? 'FT1515' : 'TERMINAL LITE'}</td>
+              <td>{d.name}</td><td>{d.app === 'ft1515' ? 'FT1515 (RETIRED – REMOVE)' : 'TERMINAL LITE'}</td>
               <td className={d.online ? 'c-green' : 'c-grey'}>{d.online ? 'ONLINE' : 'OFFLINE'}</td>
               <td>{fmt(d.addedAt)}</td><td>{fmt(d.lastSeen)}</td>
               <td><button className="btn dark" onClick={() => { if (window.confirm(`Remove ${d.name}? It must be paired again to reconnect.`)) void api.companion.remove(d.id); }} data-testid="comp-remove">REMOVE</button></td>

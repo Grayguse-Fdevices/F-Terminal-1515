@@ -19,6 +19,8 @@ export interface Overview {
   transcripts: OverviewTranscript[];
   messages: OverviewMessage[];
   uav: { connected: boolean; aircraft: string | null } | null;
+  /** Phones connected to the terminal right now (signed-in user number, or null). `you` marks the receiving phone. */
+  phones?: Array<{ name: string; user: number | null; you: boolean }>;
 }
 
 export type DeviceMsg =

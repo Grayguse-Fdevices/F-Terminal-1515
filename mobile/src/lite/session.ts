@@ -54,4 +54,4 @@ export async function unlockMedical(encryptionKey: string): Promise<CryptoKey | 
   return unwrapDataKey(session.vault, encryptionKey);
 }
 
-export function signOut() { session = null; password = null; }
+export function signOut() { session = null; password = null; if (link.status === 'online') link.userSignOut(); }

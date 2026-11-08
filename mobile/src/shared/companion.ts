@@ -122,5 +122,7 @@ export class CompanionLink {
     else { this.status = this.paired ? 'offline' : 'unpaired'; this.changed(); void this.connect(); }
   }
   disconnect() { if (this.retry) clearTimeout(this.retry); this.retry = null; this.sock?.close(); this.sock = null; }
+  /** Stop the terminal overview / user session on this phone (sign-out). */
+  userSignOut() { this.send({ t: 'user-signout' }); this.overview = null; this.changed(); }
   async forget() { this.disconnect(); this.paired = null; this.overview = null; await storage.remove('companion'); this.status = 'unpaired'; this.changed(); }
 }

@@ -10,7 +10,7 @@
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
 
-        <!-- DJI Mobile SDK v5 app key (empty for FT1515). -->
+        <!-- DJI Mobile SDK v5 app key (from local.properties, never committed). -->
         <meta-data android:name="com.dji.sdk.API_KEY" android:value="${djiApiKey}" />
 
         <activity

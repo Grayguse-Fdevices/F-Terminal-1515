@@ -124,7 +124,9 @@ export class CompanionServer extends EventEmitter {
         const p = this.s.pairing;
         if (!p || typeof m.code !== 'string' || !timingEq(m.code, p.code)) { c.ws.close(4003, 'bad pairing code'); return; }
         const token = crypto.randomBytes(24).toString('base64url');
-        const dev: CompanionDevice = { id: String(m.deviceId).slice(0, 64) || crypto.randomUUID(), name: String(m.name || 'Phone').slice(0, 40), app: m.app === 'ft1515' ? 'ft1515' : 'lite', tokenHash: sha(token), addedAt: Date.now(), lastSeen: Date.now() };
+        // 26.1.1: FT1515 is part of GrayGuse Terminal Lite (the terminal overview); the separate app is retired.
+        if (m.app === 'ft1515') { c.ws.close(4005, 'FT1515 retired – install GrayGuse Terminal Lite 26.1.1'); return; }
+        const dev: CompanionDevice = { id: String(m.deviceId).slice(0, 64) || crypto.randomUUID(), name: String(m.name || 'Phone').slice(0, 40), app: 'lite', tokenHash: sha(token), addedAt: Date.now(), lastSeen: Date.now() };
         this.devices = [...this.devices.filter((d) => d.id !== dev.id), dev];
         this.saveDevices();
         this.s.pairing = null; // one-time
@@ -147,9 +149,10 @@ export class CompanionServer extends EventEmitter {
       return;
     }
     switch (m.t) {
-      case 'subscribe': c.subscribed = true; this.send(c, { t: 'overview', d: this.o.hooks.overview() }); return;
+      // The live terminal overview goes to signed-in users only.
+      case 'subscribe': c.subscribed = true; if (c.user) this.send(c, { t: 'overview', d: this.overviewFor(c) }); return;
       case 'user-auth': {
-        if (c.device.app !== 'lite') { this.send(c, { t: 'error', text: 'FT1515 HAS NO USER DATA ACCESS' }); return; }
+        if (c.device.app !== 'lite') { c.ws.close(4005, 'FT1515 retired'); return; }
         if (c.failures >= 3) { c.ws.close(4029, 'too many attempts'); return; }
         const r = await this.o.hooks.verifyUser(String(m.username ?? ''), String(m.password ?? ''));
         if (!r.ok) { c.failures++; this.send(c, { t: 'user', ok: false, error: r.error, attemptsLeft: 3 - c.failures }); if (c.failures >= 3) setTimeout(() => c.ws.close(4029, 'too many attempts'), 100); return; }
@@ -158,9 +161,11 @@ export class CompanionServer extends EventEmitter {
         c.user = r.userNumber; c.failures = 0;
         this.o.log(`companion: user ${r.userNumber} signed in on ${c.device.name}`);
         this.send(c, { t: 'user', ok: true, userNumber: r.userNumber, vault });
+        if (c.subscribed) this.send(c, { t: 'overview', d: this.overviewFor(c) });
+        this.changed();
         return;
       }
-      case 'user-signout': c.user = null; return;
+      case 'user-signout': c.user = null; this.changed(); return;
       case 'med-list': this.send(c, { t: 'med-list', items: await this.o.hooks.medList(this.needUser(c)) }); return;
       case 'med-get': {
         const r = await this.o.hooks.medGet(this.needUser(c), String(m.id));
@@ -173,11 +178,15 @@ export class CompanionServer extends EventEmitter {
   }
   private needUser(c: Conn): number { if (!c.user) throw new Error('SIGN IN ON THE PHONE FIRST'); return c.user; }
 
+  private overviewFor(c: Conn, base = this.o.hooks.overview()) {
+    const phones = [...this.conns].filter((x) => x.device).map((x) => ({ name: x.device!.name, user: x.user, you: x === c }));
+    return { ...base, phones };
+  }
   pushOverview() {
-    const subs = [...this.conns].filter((c) => c.device && c.subscribed);
+    const subs = [...this.conns].filter((c) => c.device && c.subscribed && c.user);
     if (!subs.length) return;
     const d = this.o.hooks.overview();
-    for (const c of subs) this.send(c, { t: 'overview', d });
+    for (const c of subs) this.send(c, { t: 'overview', d: this.overviewFor(c, d) });
   }
   /** Sign-out on the terminal: phones keep the link but lose their user session. */
   dropUsers() { for (const c of this.conns) c.user = null; }
