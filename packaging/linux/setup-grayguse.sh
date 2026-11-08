@@ -1,6 +1,6 @@
 #!/bin/bash
-# GrayGuse 1.1 – turns a fresh Debian 13 (encrypted LVM, no desktop) into the GrayGuse F-TERMINAL 1515.
-# Run as root from the GrayGuse install USB:   sudo bash /media/<usb>/GRAYGUSE-1.1-INSTALL/setup-grayguse.sh
+# GrayGuse 26.1.1 – turns a fresh Debian 13 (encrypted LVM, no desktop) into the GrayGuse F-TERMINAL 1515.
+# Run as root from the GrayGuse install USB:   sudo bash /media/<usb>/GRAYGUSE-INSTALL/setup-grayguse.sh
 # Needs a network connection (apt). Safe to run again (e.g. after replacing a file).
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive

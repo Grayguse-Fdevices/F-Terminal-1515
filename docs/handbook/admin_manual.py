@@ -75,7 +75,7 @@ M.sec(3, "Installing a terminal", f"""
 <h3>You need</h3>
 {ul("The Chromebook and its USB-C charger; a small Phillips screwdriver and a plastic pry tool.",
     "A PC with internet, and two USB sticks (8 GB or more): one for the Debian installer, one for the GrayGuse install folder.",
-    "<b>GRAYGUSE-1.1-INSTALL</b> (unzipped onto the second stick) with your <b>update-key.pem</b> copied into it (section 6.1).",
+    "<b>GRAYGUSE-INSTALL</b> (unzipped onto the second stick) with your <b>update-key.pem</b> copied into it (section 6.1).",
     "Wi-Fi with internet for the terminal during installation.",
     "The new Disk Passphrase and maintenance-account password, decided beforehand.")}
 """)
@@ -131,8 +131,8 @@ M.sub("s3-4", "3.4 GrayGuse", f"""
        "Restart:")}
 {cmd("lsblk                                   # the stick is e.g. sda1",
      "sudo mount /dev/sda1 /mnt",
-     "cp -r /mnt/GRAYGUSE-1.1-INSTALL ~/ && sudo umount /mnt",
-     "cd ~/GRAYGUSE-1.1-INSTALL",
+     "cp -r /mnt/GRAYGUSE-INSTALL ~/ && sudo umount /mnt",
+     "cd ~/GRAYGUSE-INSTALL",
      "sudo bash setup-grayguse.sh",
      "bash setup-audio.sh",
      "sudo systemctl reboot")}
@@ -231,7 +231,7 @@ M.sub("s6-1", "6.1 The update signing key (once)", f"""
        "Unzip <b>GrayGuse-Signing-Tools</b> and run <b>MAKE-SIGNING-KEY.cmd</b>.",
        "Choose a <b>signing passphrase</b> (asked twice). It protects the private key file.",
        "The tool shows the <b>key fingerprint</b> and opens %USERPROFILE%\\GrayGuse-Signing: <b>update-signing-key.PRIVATE.pem</b> stays there; <b>update-key.pem</b> is the public key.",
-       "Copy <b>update-key.pem</b> (public only) into GRAYGUSE-1.1-INSTALL before installing a terminal. Write the fingerprint in the key register (8.1).",
+       "Copy <b>update-key.pem</b> (public only) into GRAYGUSE-INSTALL before installing a terminal. Write the fingerprint in the key register (8.1).",
        "Back up the private key file to an encrypted offline drive kept with this manual.")}
 <p>To install or replace the public key on a terminal that is already in service (maintenance console):</p>
 {cmd("sudo install -o root -g root -m 0644 /media/grayguse/USB/update-key.pem /etc/grayguse/update-key.pem")}

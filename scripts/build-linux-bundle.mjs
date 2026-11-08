@@ -1,4 +1,4 @@
-// Builds release-linux/GRAYGUSE-1.1-INSTALL (copy to the install USB) and GrayGuse-Signing-Tools (administrator's PC),
+// Builds release-linux/GRAYGUSE-INSTALL (copy to the install USB) and GrayGuse-Signing-Tools (administrator's PC),
 // each zipped and split into < 95 MB parts for the GitHub downloads branch (joined with JOIN-FILES.cmd / cat).
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -9,7 +9,7 @@ const out = path.resolve('release-linux');
 const deb = path.resolve('release', `grayguse_${pkg.version}_amd64.deb`);
 if (!fs.existsSync(deb)) throw new Error(`${deb} missing – run npm run dist:linux first`);
 fs.rmSync(out, { recursive: true, force: true });
-const inst = path.join(out, 'GRAYGUSE-1.1-INSTALL');
+const inst = path.join(out, 'GRAYGUSE-INSTALL');
 fs.mkdirSync(path.join(inst, 'files'), { recursive: true });
 fs.copyFileSync(deb, path.join(inst, path.basename(deb)));
 for (const f of ['setup-grayguse.sh', 'setup-audio.sh', 'gg-root', 'README.txt']) fs.copyFileSync(path.join('packaging/linux', f), path.join(inst, f));

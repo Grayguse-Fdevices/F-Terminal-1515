@@ -1,5 +1,5 @@
 #!/bin/bash
-# GrayGuse 1.1 – Chromebook speakers and microphones (Jasper Lake / SOF). Chromebook audio needs extra
+# GrayGuse 26.1.1 – Chromebook speakers and microphones (Jasper Lake / SOF). Chromebook audio needs extra
 # configuration files that Debian does not ship; the community "chromebook-linux-audio" script installs them.
 # Run as the MAINTENANCE account WITHOUT sudo (it asks for your password itself). Needs internet. Then reboot.
 set -euo pipefail

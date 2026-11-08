@@ -1,5 +1,5 @@
 #!/bin/bash
-# GrayGuse 1.1 root helper – the ONLY privileged entry point for the kiosk user.
+# GrayGuse 26.1.1 root helper – the ONLY privileged entry point for the kiosk user.
 # Installed root:root 0755 at /usr/lib/grayguse/gg-root; sudoers lets user 'grayguse' run exactly this file.
 # Every argument is validated here; the GrayGuse app is not trusted for anything that needs root.
 set -euo pipefail

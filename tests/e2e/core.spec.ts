@@ -20,7 +20,7 @@ test('startup, sign-in, status bar, navigation, state, F-keys, sign-out', async 
   for (const f of ['downloads', 'use grayguse', 'RATEL', 'NAV', 'medical', 'photos', 'videos', 'procedures', 'survival', 'office', 'articles']) {
     expect(fs.existsSync(path.join(e.pcDir, f))).toBe(true);
   }
-  expect(fs.existsSync(path.join(e.pcDir, 'NAV', 'maps', 'BUILD-MAP-PACK.cmd'))).toBe(true);
+  expect(fs.existsSync(path.join(e.pcDir, 'NAV', 'maps', 'BUILD-MAP-PACK.cmd'))).toBe(false); // 26.1.1: map installer is built in
 
   await signIn(page, 'nobody', 'whatever');
   await expect(page.getByTestId('signin-msg')).toContainText('USER NOT FOUND');

@@ -1,4 +1,4 @@
-# GrayGuse 1.1 kiosk session: on tty1, run GrayGuse full screen in the cage compositor.
+# GrayGuse 26.1.1 kiosk session: on tty1, run GrayGuse full screen in the cage compositor.
 # When GrayGuse exits (e.g. after 3 wrong sign-ins), cage exits, the console signs in again and GrayGuse restarts.
 if [ "$(tty)" = "/dev/tty1" ]; then
   export XDG_SESSION_TYPE=wayland

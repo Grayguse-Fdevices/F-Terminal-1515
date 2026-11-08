@@ -28,9 +28,11 @@ test('Maps: GR grid + rulers, compass, click = POI, route stops/leg speed via ri
 
   // Imagery pack: set folder, TEST download (125 tiles around Casino) through the shared engine
   await page.getByTestId('open-packs').click();
-  const imgDir = path.join(path.dirname(e.dataDir), 'MAPS', 'nsw-imagery');
-  await page.getByTestId('img-dir').fill(imgDir);
-  await page.getByTestId('img-dir').blur();
+  // 26.1.1: the administrator sends imagery to a chosen drive (here the test "SD card")
+  await page.getByTestId('pack-target').selectOption(e.extraRoot);
+  await page.getByTestId('img-to-target').click();
+  const imgDir = path.join(e.extraRoot, 'GRAYGUSE-MAPS', 'NSW-IMAGERY');
+  await expect(page.getByTestId('img-dir')).toContainText('NSW-IMAGERY');
   await expect(page.getByTestId('img-status')).toContainText('NO TILES');
   await activeLayer(page).getByRole('button', { name: 'TEST' }).click();
   await expect(page.getByTestId('img-progress')).toContainText('Finished', { timeout: 60_000 });

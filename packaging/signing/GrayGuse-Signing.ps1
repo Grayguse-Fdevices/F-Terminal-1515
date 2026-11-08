@@ -1,4 +1,4 @@
-# GrayGuse 1.1 - administrator signing tool (Windows PowerShell 5.1 or later).
+# GrayGuse 26.1.1 - administrator signing tool (Windows PowerShell 5.1 or later).
 #   -Action MakeKey   : creates the Ed25519 update signing key in %USERPROFILE%\GrayGuse-Signing (once).
 #                       The PRIVATE key never leaves this PC and is protected by a signing passphrase.
 #                       update-key.pem (PUBLIC) goes into the terminal's install folder.
@@ -53,7 +53,7 @@ if ($Action -eq 'MakeKey') {
   $fp = Fingerprint $Pub
   Write-Host ''
   Write-Host "PRIVATE key (stays on this PC, back it up offline): $Priv" -ForegroundColor Red
-  Write-Host "PUBLIC key  (copy into GRAYGUSE-1.1-INSTALL on the install USB): $Pub" -ForegroundColor Green
+  Write-Host "PUBLIC key  (copy into GRAYGUSE-INSTALL on the install USB): $Pub" -ForegroundColor Green
   Write-Host "Key fingerprint: $fp   <- write this in the Administration manual, section 'Update key'." -ForegroundColor Green
   explorer.exe $Home2
   exit 0

@@ -1,4 +1,4 @@
-GRAYGUSE 1.1 – INSTALL USB (F-TERMINAL 1515, Dell Chromebook 3110)
+GRAYGUSE 26.1.1 – INSTALL USB (F-TERMINAL 1515, Dell Chromebook 3110)
 ====================================================================
 AUTHORISED TECHNICIANS ONLY. Full steps: Administration and Technician's Manual, chapter "Installing".
 
