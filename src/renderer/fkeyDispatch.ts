@@ -68,13 +68,13 @@ export function pttDown() {
 }
 export function pttUp() { releaseHeldError(); ptt.release(); }
 
-function runUserKey(slot: 1 | 2 | 3, a: UserKeyAction) {
+function runUserKey(_slot: 1, a: UserKeyAction) {
   const ui = useUi.getState();
   switch (a.type) {
     case 'open-app': return ui.open(a.app);
     case 'toggle-night': return void setNight(!ui.night);
     case 'toggle-quiet': return void setQuiet(!ui.quiet);
-    default: return ui.toast(`F${8 + slot} UNASSIGNED – SET IN SYSFUNC ADMIN`, 'info');
+    default: return ui.toast('F9 UNASSIGNED – SET IN SYSFUNC ADMIN', 'info');
   }
 }
 
@@ -102,11 +102,13 @@ async function onAction(a: FKeyAction) {
     case 'ptt-up': return pttUp();
     case 'navigate': return ui.open(a.app);
     case 'user-key': return runUserKey(a.slot, ui.settings.userKeys[a.slot]);
-    case 'f12-press':
-      if (ui.dialog === 'signout' || ui.dialog === 'zeroise') return signOut(ui.dialog === 'zeroise');
+    case 'signout-press':
+      if (ui.screen !== 'shell') return; // signed out: only the hold (zeroise) acts
+      if (ui.dialog === 'zeroise') return void confirmZeroise();
+      if (ui.dialog === 'signout') return signOut();
       playTone('alert');
       return ui.set({ dialog: 'signout' });
-    case 'f12-hold':
+    case 'zeroise-hold':
       playTone('alert');
       return ui.set({ dialog: 'zeroise' });
   }
@@ -114,12 +116,25 @@ async function onAction(a: FKeyAction) {
 
 export const controller = new FKeyController((a) => { void onAction(a); });
 
+/**
+ * ZEROISE. On the Linux terminal this destroys the disk-encryption keys and powers off (irreversible); from the
+ * sign-in screen it needs the Disk Passphrase. On the Windows beta it signs out only.
+ */
+export async function confirmZeroise(diskPassphrase?: string): Promise<string | null> {
+  const ui = useUi.getState();
+  const r = await api.sys.zeroise(diskPassphrase);
+  if (!r.ok) return r.error ?? 'ZEROISE FAILED';
+  if (r.mode === 'signout') { await signOut(true); return null; }
+  ui.set({ dialog: null, screen: 'zeroised' });
+  return null;
+}
+
 export async function signOut(fromZeroise = false) {
   controller.releaseAll();
   ptt.abort();
   void radioUsb.stop();
   await api.auth.signOut();
-  api.log('warn', fromZeroise ? 'zeroise confirmed (beta: sign-out only, no data deleted)' : 'signed out');
+  api.log('warn', fromZeroise ? 'zeroise confirmed (Windows beta: sign-out only, no data deleted)' : 'signed out');
   useUi.getState().resetSession();
   applyScheme(null);
   useUi.getState().set({ screen: 'signin' });

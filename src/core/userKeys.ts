@@ -1,4 +1,4 @@
-/** User-defined function keys F9–F11 (configured in SysFunc Admin). */
+/** The user-defined function key F9 (configured in SysFunc Admin). */
 import { isAppId, type AppId } from './apps';
 
 export type UserKeyAction =
@@ -7,9 +7,9 @@ export type UserKeyAction =
   | { type: 'toggle-night' }
   | { type: 'toggle-quiet' };
 
-export type UserKeyMap = { 1: UserKeyAction; 2: UserKeyAction; 3: UserKeyAction };
+export type UserKeyMap = { 1: UserKeyAction };
 
-export const DEFAULT_USER_KEYS: UserKeyMap = { 1: { type: 'none' }, 2: { type: 'none' }, 3: { type: 'none' } };
+export const DEFAULT_USER_KEYS: UserKeyMap = { 1: { type: 'none' } };
 
 export function sanitiseUserKeyAction(v: unknown): UserKeyAction {
   if (!v || typeof v !== 'object') return { type: 'none' };
@@ -21,5 +21,5 @@ export function sanitiseUserKeyAction(v: unknown): UserKeyAction {
 
 export function sanitiseUserKeys(v: unknown): UserKeyMap {
   const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
-  return { 1: sanitiseUserKeyAction(o[1]), 2: sanitiseUserKeyAction(o[2]), 3: sanitiseUserKeyAction(o[3]) };
+  return { 1: sanitiseUserKeyAction(o[1]) };
 }

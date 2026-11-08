@@ -483,3 +483,6 @@ input, textarea, select { font: inherit; user-select: text; }
 .comp-pair { display: flex; gap: 1.5rem; align-items: flex-start; margin: 1rem 0; }
 .comp-pair code { display: block; word-break: break-all; max-width: 50rem; opacity: 0.6; }
 .kv.wide { width: 100%; } .kv.wide th { text-align: left; }
+.zd-pass { display: flex; flex-direction: column; gap: 0.3rem; font-weight: 700; margin: 0.8rem 0; }
+.zeroised { position: fixed; inset: 0; z-index: 200; background: #000; color: #f00; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; font-size: 2rem; }
+.zeroised b { font-size: 5rem; letter-spacing: 0.1em; }

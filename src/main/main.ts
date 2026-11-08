@@ -24,6 +24,7 @@ import { resolvePaths, resourcePath } from './paths';
 import { BrowserHost } from './browser';
 import { clampStick, type TerminalMsg } from '../core/uav/protocol';
 import { UavLinkServer } from './uavlink/server';
+import { isLinuxTerminal, PassphraseGuard, verifyDiskPassphrase, zeroiseDisk } from './linux/terminal';
 import { SpeechService } from './speech';
 import { CompanionServer } from './companion/server';
 import type { KdeEvent } from './kdeconnect/service';
@@ -43,7 +44,7 @@ import { SignalService, findSignalCli } from './signal/service';
 import QRCode from 'qrcode';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
-import type { PowerAction, SysInfo } from '../core/ipcContract';
+import type { PlatformInfo, PowerAction, SysInfo } from '../core/ipcContract';
 
 registerSchemes();
 
@@ -61,6 +62,9 @@ if (process.env.GRAYGUSE_SOFTWARE_GL === '1' || process.argv.includes('--safe-gr
 const paths = resolvePaths();
 const log = new Logger(paths.logs);
 const windowed = process.argv.includes('--windowed') || process.env.GRAYGUSE_WINDOWED === '1';
+/** GrayGuse 1.1 on the Linux terminal (Debian kiosk). */
+const linuxTerminal = isLinuxTerminal();
+const zeroGuard = new PassphraseGuard();
 
 const users = new UserStore(paths.users);
 const guard = new SignInGuard();
@@ -164,7 +168,7 @@ app.on('second-instance', () => {
 app.on('child-process-gone', (_e, d) => log.error(`${d.type} process gone: ${d.reason} (exit ${d.exitCode})`));
 
 /**
- * Capture F1–F12 before any page can consume them. Key-down is observed but not consumed
+ * Capture F1–F12 (F11/F12 unused) before any page can consume them. Key-down is observed but not consumed
  * (consuming it makes Chromium drop the matching key-up, breaking press-and-hold); key-up is consumed.
  */
 function hookFKeys(wc: WebContents) {
@@ -400,6 +404,30 @@ function registerIpc() {
   ipcMain.handle('sys:setBrightness', authed((l: number) => status.setBrightness(clamp(l))));
   ipcMain.handle('sys:setRadio', authed((k: 'WiFi' | 'Bluetooth', on: boolean) => status.setRadio(k === 'Bluetooth' ? 'Bluetooth' : 'WiFi', !!on)));
   // Sleep is allowed signed in or not (battery critical can happen on the sign-in screen).
+  ipcMain.handle('sys:platform', (): PlatformInfo => ({
+    kind: linuxTerminal ? 'linux-terminal' : process.platform === 'win32' ? 'windows-beta' : 'dev',
+    version: app.getVersion(), maintenance: linuxTerminal,
+  }));
+  ipcMain.handle('sys:zeroise', async (_e, diskPassphrase?: string) => {
+    if (!linuxTerminal) {
+      // Windows beta / development: sign-out only, and only for a signed-in user.
+      if (!currentSession) return { ok: false, error: 'ZEROISE NOT AVAILABLE BEFORE SIGN-IN ON THIS BUILD' };
+      log.warn(`zeroise (beta: sign-out only) by user ${currentSession.userNumber}`);
+      return { ok: true, mode: 'signout' };
+    }
+    if (!currentSession) {
+      if (zeroGuard.locked()) return { ok: false, error: 'TOO MANY WRONG DISK PASSPHRASES – WAIT 5 MINUTES' };
+      if (!(await verifyDiskPassphrase(String(diskPassphrase ?? '')))) { zeroGuard.fail(); log.warn('zeroise: wrong Disk Passphrase'); return { ok: false, error: 'INCORRECT DISK PASSPHRASE' }; }
+      zeroGuard.ok();
+    }
+    log.warn(`ZEROISE CONFIRMED (${currentSession ? `user ${currentSession.userNumber}` : 'sign-in screen, Disk Passphrase verified'}) – erasing disk keys`);
+    // Stop everything that could write while the keys are destroyed.
+    stopUserServices(); llm.stop(); medical.lock(); contacts.lock(); uavLink.stop(); companion.stop();
+    win?.webContents.send('gg:zeroising');
+    const r = await zeroiseDisk(); // powers off on success
+    log.error(`zeroise helper failed (${r.code}): ${r.err.slice(0, 300)}`);
+    return { ok: false, error: `ZEROISE FAILED (${r.code}) – SEE TECHNICIAN` };
+  });
   ipcMain.handle('sys:sleep', async () => {
     log.warn('battery critical: sleeping');
     const [cmd, args] = process.platform === 'win32'

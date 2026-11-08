@@ -10,6 +10,7 @@ import { ConfirmButton } from '../components/ui';
 import { useUi } from '../store';
 import { api } from '../api';
 import { setNight, toggleComsKill } from '../fkeyDispatch';
+import { MAX_USERS } from '../../core/limits';
 import { CompanionDevices } from './sysfunc/Companions';
 import { applyScheme } from '../scheme';
 import { uid } from '../useJsonFile';
@@ -150,16 +151,17 @@ export function SysFunc({ slots, active }: AppProps) {
       <div className="row">
         {(['metric', 'imperial'] as const).map((u) => <button key={u} className={`btn${settings.units === u ? ' sel' : ''}`} onClick={() => void saveSettings({ units: u })} data-testid={`units-${u}`}>{u.toUpperCase()}</button>)}
       </div>
-      <p>{settings.units === 'imperial' ? 'Miles, feet, mph, °F.' : 'Kilometres, metres, km/h, °C.'} UAV Cockpit always uses knots and feet; air pressure is always hPa.</p>
+      <p>{settings.units === 'imperial' ? 'Miles, feet, mph, °F.' : 'Kilometres, metres, km/h, °C.'} UAV Cockpit has its own unit setting; air pressure is always hPa.</p>
     </div>
   );
 
   const keys = (
     <div className="main-body" data-testid="sys-keys">
-      <h1><IconPerson />User-defined keys</h1>
-      {([1, 2, 3] as const).map((slot) => (
+      <h1><IconPerson />User-defined key</h1>
+      <p>F9 is the only programmable key. F10 is sign out (hold 3 s: zeroise).</p>
+      {([1] as const).map((slot) => (
         <label key={slot} style={{ display: 'block', marginBottom: '0.8rem', maxWidth: '50rem' }}>
-          F{8 + slot} – KEY{slot}
+          F9 – USER KEY
           <select className="field" value={encode(settings.userKeys[slot])} onChange={(e) => void saveSettings({ userKeys: { ...settings.userKeys, [slot]: decode(e.target.value) } })} data-testid={`userkey-${slot}`}>
             <option value="none">Unassigned</option>
             <option value="toggle-night">Toggle Night</option>
@@ -189,12 +191,12 @@ export function SysFunc({ slots, active }: AppProps) {
           <button className="btn sel" data-testid="shared-init" onClick={async () => { const r = await api.shared.initContacts(initKey); setInitKey(''); if (r.ok) { setSharedOk(true); toast('SHARED CONTACTS SET UP'); } else toast(r.error ?? 'FAILED', 'warn'); }}>SET UP</button>
         </div>
       )}
-      <h3>Create user ({userList.length}/3)</h3>
+      <h3>Create user ({userList.length}/{MAX_USERS})</h3>
       <div className="sys-grid">
         {([['u', 'Username', 'text'], ['p', 'Password', 'password'], ['p2', 'Confirm password', 'password'], ['k', 'Encryption key', 'password'], ['k2', 'Confirm encryption key', 'password'], ['admin', 'YOUR encryption key (grants contacts access)', 'password']] as const).map(([k, l, t]) => (
           <span key={k} style={{ display: 'contents' }}><span>{l}</span><input className="field" type={t} value={nu[k]} onChange={(e) => setNu({ ...nu, [k]: e.target.value })} data-testid={`nu-${k}`} autoComplete="off" /></span>
         ))}
-        <span /><div><button className="btn sel" onClick={() => void createUser()} disabled={userList.length >= 3} data-testid="nu-create">CREATE USER</button></div>
+        <span /><div><button className="btn sel" onClick={() => void createUser()} disabled={userList.length >= MAX_USERS} data-testid="nu-create">CREATE USER</button></div>
       </div>
       <p className="c-grey small">New users cannot create users. Usernames and passwords are never shown or stored in plain text.</p>
     </div>
@@ -223,7 +225,7 @@ export function SysFunc({ slots, active }: AppProps) {
     </div>
   );
 
-  const sections: Array<[Section, string]> = [['system', 'System'], ['display', 'Colour scheme'], ['units', 'Units'], ['keys', 'F9–F11 keys'], ['users', 'Users'], ['companions', 'Companion devices'], ['info', 'System info']];
+  const sections: Array<[Section, string]> = [['system', 'System'], ['display', 'Colour scheme'], ['units', 'Units'], ['keys', 'F9 key'], ['users', 'Users'], ['companions', 'Companion devices'], ['info', 'System info']];
   return (
     <AppFrame
       slots={slots} title="SysFunc Admin" icon={<IconPerson />}
@@ -246,7 +248,7 @@ export function SysFunc({ slots, active }: AppProps) {
             </div></>
         )}
       </>}
-      bottom={<div>F1 Quiet · F2 Night · F3 isolate PC · F4 PTT · F5 UAV · F6 Maps · F7 Lookup · F8 Office · F9–F11 user keys · F12 sign out (hold 3 s: zeroise)</div>}
+      bottom={<div>F1 Quiet · F2 Night · F3 isolate PC · F4 PTT · F5 UAV · F6 Maps · F7 Lookup · F8 Office · F9 user key · F10 sign out (hold 3 s: zeroise)</div>}
     />
   );
 }

@@ -41,7 +41,7 @@ test('handbook screenshots', async () => {
   await openApp(page, 'browser'); await page.waitForTimeout(400); await shot('browser-start');
   await fpress(app, 'F3'); await page.waitForTimeout(1500); await shot('f3-killed'); await fpress(app, 'F3'); await page.waitForTimeout(1500);
   await fpress(app, 'F1'); await page.waitForTimeout(600); await shot('quiet'); await fpress(app, 'F1'); await page.waitForTimeout(400);
-  await fpress(app, 'F12'); await page.waitForTimeout(500); await shot('f12-signout'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
-  await fdown(app, 'F12'); await page.waitForTimeout(3400); await shot('f12-zeroise'); await fup(app, 'F12');
+  await fpress(app, 'F10'); await page.waitForTimeout(500); await shot('f12-signout'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  await fdown(app, 'F10'); await page.waitForTimeout(3400); await shot('f12-zeroise'); await fup(app, 'F10');
   await app.close();
 });

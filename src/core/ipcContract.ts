@@ -29,6 +29,7 @@ export interface SysInfo {
   disks: Array<{ label: string; path: string; free: number | null; total: number | null }>;
 }
 export type PowerAction = 'shutdown' | 'restart';
+export interface PlatformInfo { kind: 'linux-terminal' | 'windows-beta' | 'dev'; version: string; maintenance: boolean }
 export interface ImageryInfo {
   dir: string; configured: boolean; present: boolean; updatedAt: string | null; attribution: string;
   areas: Array<{ name: string; detail: string; tiles: number; bbox: [number, number, number, number] }>;
@@ -75,6 +76,13 @@ export interface GrayGuseApi {
     setBrightness(level: number): Promise<Reading<{ level: number }>>;
     setRadio(kind: 'WiFi' | 'Bluetooth', on: boolean): Promise<{ ok: boolean; detail: string }>;
     power(action: PowerAction): Promise<{ ok: boolean; detail: string }>;
+    /** Which build this is: the Linux terminal (real zeroise, Disk Passphrase), the Windows beta, or development. */
+    platform(): Promise<PlatformInfo>;
+    /**
+     * ZEROISE. Linux terminal: verifies the Disk Passphrase when nobody is signed in, destroys the disk-encryption
+     * keys and powers off (does not return on success). Windows beta: signs out only (mode 'signout').
+     */
+    zeroise(diskPassphrase?: string): Promise<{ ok: boolean; mode?: 'signout' | 'wipe'; error?: string }>;
     /** Put the computer to sleep (battery critical). */
     sleep(): Promise<{ ok: boolean; detail: string }>;
     /** Test hook: battery readings pushed by the test harness replace the browser's battery API. */

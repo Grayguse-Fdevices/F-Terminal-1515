@@ -4,7 +4,7 @@ import { api } from './api';
 import { installFKeys, setNight } from './fkeyDispatch';
 import { Boot, Corrupt, Provision, SignIn } from './screens/RedScreens';
 import { Shell } from './shell/Shell';
-import { Overlays, QuietBlackout } from './shell/Overlays';
+import { Overlays, QuietBlackout, ZeroisedScreen } from './shell/Overlays';
 import { BatteryGuard } from './shell/BatteryGuard';
 import { radioUsb } from './radioUsb';
 
@@ -77,6 +77,7 @@ export function App() {
         {screen === 'signin' && <SignIn />}
         {screen === 'corrupt' && <Corrupt />}
         {screen === 'shell' && <Shell />}
+        {screen === 'zeroised' && <ZeroisedScreen />}
         <Overlays />
         {screen !== 'boot' && <BatteryGuard />}
       </div>

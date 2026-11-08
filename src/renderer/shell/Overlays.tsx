@@ -1,8 +1,9 @@
-/** Night message, PTT WAIT, Quiet blackout, toasts and the F12 sign-out / zeroise dialogs. */
+/** Night message, PTT WAIT, Quiet blackout, toasts and the F10 sign-out / zeroise dialogs. */
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { useUi } from '../store';
-import { signOut } from '../fkeyDispatch';
+import { confirmZeroise, signOut } from '../fkeyDispatch';
+import type { PlatformInfo } from '../../core/ipcContract';
 import { ackAlert } from '../officeTimers';
 import { startSiren } from '../tones';
 
@@ -89,7 +90,7 @@ export function Overlays() {
         <div className="dialog-back" data-testid="dialog-signout">
           <div className="dialog" role="alertdialog" aria-label="Sign out">
             <h2>SIGN OUT?</h2>
-            <p><b>F12</b> or <b>SIGN OUT</b> confirms. <b>ESC</b> cancels. Open apps close.</p>
+            <p><b>F10</b> or <b>SIGN OUT</b> confirms. <b>ESC</b> cancels. Open apps close.</p>
             <div className="actions">
               <button className="btn sel" onClick={() => void signOut()} data-testid="confirm-signout" autoFocus>SIGN OUT</button>
               <button className="btn" onClick={cancel}>CANCEL</button>
@@ -97,20 +98,7 @@ export function Overlays() {
           </div>
         </div>
       )}
-      {screen === 'shell' && dialog === 'zeroise' && (
-        <div className="dialog-back" data-testid="dialog-zeroise">
-          <div className="dialog" role="alertdialog" aria-label="Zeroise">
-            <h2 className="flash-red" data-testid="zeroise-label">ZEROISE – NOT ACTIVE IN BETA</h2>
-            <p>Confirming <b>signs out only. Nothing is deleted.</b></p>
-            <p style={{ fontSize: '1.35rem' }}>When enabled: destroys all user encryption keys, then GrayGuse data and logs. Never the OS or other drives.</p>
-            <p><b>F12</b> confirms. <b>ESC</b> cancels.</p>
-            <div className="actions">
-              <button className="btn sel" onClick={() => void signOut(true)} data-testid="confirm-zeroise">CONFIRM</button>
-              <button className="btn" onClick={cancel}>CANCEL</button>
-            </div>
-          </div>
-        </div>
-      )}
+      {dialog === 'zeroise' && (screen === 'shell' || screen === 'signin') && <ZeroiseDialog signedIn={screen === 'shell'} onCancel={cancel} />}
     </>
   );
 }
@@ -120,4 +108,73 @@ export function QuietBlackout() {
   const quiet = useUi((s) => s.quiet);
   if (!quiet) return null;
   return <div className="quiet" data-testid="quiet" onPointerDown={(e) => e.preventDefault()} />;
+}
+
+
+/**
+ * ZEROISE confirmation. Linux terminal: destroys the disk-encryption keys and powers off – all data permanently
+ * unreadable, a fresh install is needed. From the sign-in screen the Disk Passphrase is required.
+ * Windows beta: signs out only.
+ */
+function ZeroiseDialog({ signedIn, onCancel }: { signedIn: boolean; onCancel: () => void }) {
+  const [platform, setPlatform] = useState<PlatformInfo | null>(null);
+  const [pass, setPass] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { void api.sys.platform().then(setPlatform).catch(() => setPlatform({ kind: 'dev', version: '', maintenance: false })); }, []);
+  const real = platform?.kind === 'linux-terminal';
+  const needPass = real && !signedIn;
+  const go = async () => {
+    if (needPass && !pass) { setErr('ENTER THE DISK PASSPHRASE'); return; }
+    setBusy(true); setErr('');
+    const e = await confirmZeroise(needPass ? pass : undefined);
+    setPass(''); setBusy(false);
+    if (e) setErr(e);
+  };
+  if (!platform) return null;
+  if (!real && !signedIn) {
+    return (
+      <div className="dialog-back" data-testid="dialog-zeroise">
+        <div className="dialog" role="alertdialog" aria-label="Zeroise">
+          <h2 className="flash-red" data-testid="zeroise-label">ZEROISE</h2>
+          <p>Not available on the Windows beta before sign-in.</p>
+          <div className="actions"><button className="btn" onClick={onCancel} autoFocus>CLOSE</button></div>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="dialog-back" data-testid="dialog-zeroise">
+      <div className="dialog" role="alertdialog" aria-label="Zeroise">
+        <h2 className="flash-red" data-testid="zeroise-label">{real ? 'ZEROISE – ERASE THIS TERMINAL' : 'ZEROISE – NOT ACTIVE IN BETA'}</h2>
+        {real ? (
+          <>
+            <p><b>Destroys the disk-encryption keys. Every file on this terminal becomes permanently unreadable and it powers off.</b> It cannot be undone; the terminal must be reinstalled by a technician.</p>
+            {needPass && (
+              <label className="zd-pass">Disk Passphrase
+                <input className="field" type="password" autoFocus value={pass} onChange={(e) => setPass(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void go(); }} data-testid="zeroise-passphrase" />
+              </label>
+            )}
+            <p>{needPass ? <><b>ENTER</b> or <b>CONFIRM</b> erases.</> : <><b>F10</b> or <b>CONFIRM</b> erases.</>} <b>ESC</b> cancels.</p>
+          </>
+        ) : (
+          <>
+            <p>Confirming <b>signs out only. Nothing is deleted.</b></p>
+            <p style={{ fontSize: '1.35rem' }}>On the Linux terminal, zeroise destroys the disk-encryption keys and powers off.</p>
+            <p><b>F10</b> confirms. <b>ESC</b> cancels.</p>
+          </>
+        )}
+        {err && <div className="msg-err" data-testid="zeroise-error">{err}</div>}
+        <div className="actions">
+          <button className="btn sel" disabled={busy} onClick={() => void go()} data-testid="confirm-zeroise">{busy ? 'WORKING…' : 'CONFIRM'}</button>
+          <button className="btn" onClick={onCancel}>CANCEL</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** After a real zeroise: nothing but a notice until the power goes off. */
+export function ZeroisedScreen() {
+  return <div className="zeroised" data-testid="zeroised"><b>ZEROISED</b><span>Terminal erased. Powering off.</span></div>;
 }

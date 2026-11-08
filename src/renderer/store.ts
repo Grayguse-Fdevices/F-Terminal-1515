@@ -9,7 +9,7 @@ import type { RadioSelection } from '../core/radio/common';
 import type { PttState } from '../core/ptt';
 import { EMPTY_TIMERS, type TimerFile } from '../core/timers';
 
-export type Screen = 'boot' | 'provision' | 'signin' | 'shell' | 'corrupt';
+export type Screen = 'boot' | 'provision' | 'signin' | 'shell' | 'corrupt' | 'zeroised';
 export type Dialog = null | 'signout' | 'zeroise' | 'contacts-setup';
 /** info = green/magenta message; warn/error = red (unchanged style). */
 export type ToastKind = 'info' | 'msg' | 'warn' | 'error';

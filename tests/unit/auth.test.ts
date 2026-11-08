@@ -37,7 +37,7 @@ describe('UserStore', () => {
     expect(await s.unlockVault(1, '135790')).toBeNull();
   });
 
-  it('enforces validation, uniqueness and the three-user limit', async () => {
+  it('enforces validation, uniqueness and the five-user limit', async () => {
     const s = new UserStore(tmp(), FAST);
     await s.load();
     await expect(s.addUser('ab', '135790', 'test-encryption-key', [])).rejects.toThrow(ProvisionError);
@@ -47,7 +47,9 @@ describe('UserStore', () => {
     await expect(s.addUser('ONE', '135791', 'key-number-two', [])).rejects.toThrow('USER ALREADY EXISTS');
     await s.addUser('two', '135790', 'key-number-two', []);
     await s.addUser('three', '135790', 'key-number-three', []);
-    await expect(s.addUser('four', '135790', 'key-number-four', [])).rejects.toThrow('USER LIMIT REACHED');
+    await s.addUser('four', '135790', 'key-number-four', []);
+    await s.addUser('five', '135790', 'key-number-five', []);
+    await expect(s.addUser('six', '135790', 'key-number-six', [])).rejects.toThrow('USER LIMIT REACHED');
   });
 
   it('reports a corrupt database and recovers from backup when possible', async () => {

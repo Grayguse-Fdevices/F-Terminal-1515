@@ -1,9 +1,11 @@
 /**
  * Global function-key controller (pure logic, no UI / Electron dependencies).
  *
- * Receives raw key-down / key-up events for F1–F12 and turns them into
- * semantic actions. Hold detection (F12) and press-and-hold (F4 PTT) live here
- * so the behaviour is identical on Windows and the future Linux build.
+ * Receives raw key-down / key-up events and turns them into semantic actions.
+ * Layout (1.1 – matches the 10 top-row keys of the terminal keyboard):
+ *   F1 Quiet · F2 Night · F3 Coms disconnect · F4 PTT · F5 UAV · F6 Maps · F7 Lookup · F8 Office
+ *   F9 user-defined key · F10 sign out (press) / zeroise (hold 3 s)
+ * F11 and F12 are captured but do nothing (no other actions may be bound to function keys).
  */
 import type { AppId } from './apps';
 
@@ -22,18 +24,20 @@ export type FKeyAction =
   | { type: 'ptt-down' }
   | { type: 'ptt-up' }
   | { type: 'navigate'; app: AppId }
-  | { type: 'user-key'; slot: 1 | 2 | 3 }
-  /** F12 pressed and released before the hold threshold. */
-  | { type: 'f12-press' }
-  /** F12 held for the full hold threshold (fires while still held). */
-  | { type: 'f12-hold' };
+  | { type: 'user-key'; slot: 1 }
+  /** F10 pressed and released before the hold threshold. */
+  | { type: 'signout-press' }
+  /** F10 held for the full hold threshold (fires while still held). */
+  | { type: 'zeroise-hold' };
 
 export interface Scheduler {
   setTimeout(fn: () => void, ms: number): unknown;
   clearTimeout(handle: unknown): void;
 }
 
-export const F12_HOLD_MS = 3000;
+/** The sign-out / zeroise key. */
+export const SIGNOUT_KEY: FKey = 'F10';
+export const SIGNOUT_HOLD_MS = 3000;
 
 const NAV: Partial<Record<FKey, AppId>> = { F5: 'uav', F6: 'maps', F7: 'lookup', F8: 'office' };
 
@@ -46,12 +50,12 @@ export class FKeyController {
   constructor(
     private readonly emit: (a: FKeyAction) => void,
     private readonly scheduler: Scheduler = globalThis as unknown as Scheduler,
-    private readonly holdMs = F12_HOLD_MS,
+    private readonly holdMs = SIGNOUT_HOLD_MS,
   ) {}
 
   handle(key: FKey, phase: FKeyPhase, isRepeat = false): void {
     if (key === 'F4') return this.handlePtt(phase, isRepeat);
-    if (key === 'F12') return this.handleF12(phase, isRepeat);
+    if (key === SIGNOUT_KEY) return this.handleF12(phase, isRepeat);
     // All other keys act once per physical press, on key-down.
     if (phase !== 'down' || isRepeat) return;
     switch (key) {
@@ -59,8 +63,7 @@ export class FKeyController {
       case 'F2': return this.emit({ type: 'night-toggle' });
       case 'F3': return this.emit({ type: 'coms-kill-toggle' });
       case 'F9': return this.emit({ type: 'user-key', slot: 1 });
-      case 'F10': return this.emit({ type: 'user-key', slot: 2 });
-      case 'F11': return this.emit({ type: 'user-key', slot: 3 });
+      case 'F11': case 'F12': return; // not used
       default: {
         const app = NAV[key];
         if (app) this.emit({ type: 'navigate', app });
@@ -101,14 +104,14 @@ export class FKeyController {
         this.f12Timer = null;
         if (!this.f12Down) return;
         this.f12HoldFired = true;
-        this.emit({ type: 'f12-hold' });
+        this.emit({ type: 'zeroise-hold' });
       }, this.holdMs);
       return;
     }
     if (!this.f12Down) return;
     const fired = this.f12HoldFired;
     this.cancelF12();
-    if (!fired) this.emit({ type: 'f12-press' });
+    if (!fired) this.emit({ type: 'signout-press' });
   }
 
   private cancelF12() {
@@ -120,6 +123,6 @@ export class FKeyController {
 }
 
 /** While Quiet (F1) is active only these keys are honoured, so nothing lights the screen. */
-export const QUIET_ALLOWED: ReadonlySet<FKey> = new Set<FKey>(['F1', 'F3', 'F12']);
-/** Before sign-in only Night may be toggled. */
-export const SIGNED_OUT_ALLOWED: ReadonlySet<FKey> = new Set<FKey>(['F2']);
+export const QUIET_ALLOWED: ReadonlySet<FKey> = new Set<FKey>(['F1', 'F3', 'F10']);
+/** Before sign-in only Night and the zeroise hold (F10, needs the Disk Passphrase) work. */
+export const SIGNED_OUT_ALLOWED: ReadonlySet<FKey> = new Set<FKey>(['F2', 'F10']);

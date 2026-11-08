@@ -19,6 +19,8 @@ const api: GrayGuseApi = {
   sys: {
     snapshot: () => inv('sys:snapshot'),
     sleep: () => inv('sys:sleep'),
+    platform: () => inv('sys:platform'),
+    zeroise: (p) => inv('sys:zeroise', p),
     onBatteryOverride: (cb) => on('gg:battery-override', cb),
     applyNight: () => inv('sys:applyNight'),
     setQuiet: (on) => inv('sys:setQuiet', on),

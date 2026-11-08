@@ -39,7 +39,7 @@ describe('settings', () => {
   });
   it('accepts valid user keys and rejects invalid ones', () => {
     expect(sanitiseUserKeys({ 1: { type: 'open-app', app: 'maps' }, 2: { type: 'open-app', app: 'bogus' }, 3: { type: 'toggle-night' } }))
-      .toEqual({ 1: { type: 'open-app', app: 'maps' }, 2: { type: 'none' }, 3: { type: 'toggle-night' } });
+      .toEqual({ 1: { type: 'open-app', app: 'maps' } });
   });
 });
 

@@ -6,7 +6,7 @@ import { activeLayer, fdown, fpress, fup, goHome, openApp, ready, signIn, tempEn
 test.describe.configure({ timeout: 150_000 });
 const SHOTS = process.env.GRAYGUSE_SHOTS;
 
-test('PTD, no overlap, red Medical, countdown ACK + flashing banner, F12 3 s siren label, held error tone', async () => {
+test('PTD, no overlap, red Medical, countdown ACK + flashing banner, F10 3 s siren label, held error tone', async () => {
   const e = tempEnv();
   const { app, page } = await ready(e);
   await fpress(app, 'F2'); // day mode for clearer assertions
@@ -56,10 +56,10 @@ test('PTD, no overlap, red Medical, countdown ACK + flashing banner, F12 3 s sir
   await expect(page.getByTestId('toast').last()).toContainText('NO CHANNEL SET');
   await fup(app, 'F4');
 
-  // F12 held 3 s → zeroise with flashing label
-  await fdown(app, 'F12');
+  // F10 held 3 s → zeroise with flashing label
+  await fdown(app, 'F10');
   await page.waitForTimeout(3300);
-  await fup(app, 'F12');
+  await fup(app, 'F10');
   await expect(page.getByTestId('zeroise-label')).toHaveClass(/flash-red/);
   await page.keyboard.press('Escape');
   await app.close();
@@ -104,7 +104,7 @@ test('SysFunc: units, colour scheme per user, users (admin only), shared contact
   await expect(page.getByTestId('sys-users')).toContainText('User 2');
 
   // Sign out → scheme reset; user 2 signs in: default colours, no Users management
-  await fpress(app, 'F12'); await fpress(app, 'F12');
+  await fpress(app, 'F10'); await fpress(app, 'F10');
   await expect(page.getByTestId('signin')).toBeVisible();
   await signIn(page, 'medic', '246802');
   await expect(page.getByTestId('landing')).toBeVisible();
@@ -116,7 +116,7 @@ test('SysFunc: units, colour scheme per user, users (admin only), shared contact
   await expect(page.locator('[data-app="sysfunc"]').first()).toBeVisible();
   await expect(page.getByText('Only the administrator can manage users.')).toBeVisible();
   // Admin's scheme restored at admin sign-in
-  await fpress(app, 'F12'); await fpress(app, 'F12');
+  await fpress(app, 'F10'); await fpress(app, 'F10');
   await signIn(page);
   await expect(page.getByTestId('landing')).toBeVisible();
   await expect.poll(() => page.locator('.panel-side').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(43, 58, 43)');

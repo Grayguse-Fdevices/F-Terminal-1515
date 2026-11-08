@@ -79,7 +79,7 @@ test('startup, sign-in, status bar, navigation, state, F-keys, sign-out', async 
   await fpress(app, 'F3');
   await expect(page.getByTestId('flag-comskill')).toBeHidden();
 
-  // F1 quiet: only F1/F3/F12 act
+  // F1 quiet: only F1/F3/F10 act
   await fpress(app, 'F1');
   await expect(page.getByTestId('quiet')).toBeVisible();
   await fpress(app, 'F5');
@@ -92,13 +92,13 @@ test('startup, sign-in, status bar, navigation, state, F-keys, sign-out', async 
   await expect(page.getByTestId('headphones')).toHaveClass(/msg-info/);
   await fpress(app, 'F2');
 
-  // F12 press → sign out confirm; F12 again confirms; state cleared
-  await fpress(app, 'F12');
+  // F10 press → sign out confirm; F10 again confirms; state cleared
+  await fpress(app, 'F10');
   await expect(page.getByTestId('dialog-signout')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('dialog-signout')).toBeHidden();
-  await fpress(app, 'F12');
-  await fpress(app, 'F12');
+  await fpress(app, 'F10');
+  await fpress(app, 'F10');
   await expect(page.getByTestId('signin')).toBeVisible();
   await signIn(page);
   await dismissContactsSetup(page);
@@ -107,14 +107,14 @@ test('startup, sign-in, status bar, navigation, state, F-keys, sign-out', async 
   await app.close();
 });
 
-test('F12 held 3 s → zeroise screen (beta: sign-out only)', async () => {
+test('F10 held 3 s → zeroise screen (beta: sign-out only)', async () => {
   const e = tempEnv();
   const { app, page } = await ready(e);
-  await fdown(app, 'F12');
+  await fdown(app, 'F10');
   await page.waitForTimeout(3300);
   await expect(page.getByTestId('dialog-zeroise')).toBeVisible();
-  await fup(app, 'F12');
-  await fpress(app, 'F12');
+  await fup(app, 'F10');
+  await fpress(app, 'F10');
   await expect(page.getByTestId('signin')).toBeVisible();
   expect(fs.existsSync(path.join(e.dataDir, 'users.json'))).toBe(true);
   await app.close();

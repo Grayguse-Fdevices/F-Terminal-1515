@@ -13,7 +13,8 @@
 import crypto from 'node:crypto';
 import { loadJson, saveJson } from './storage';
 
-export const MAX_USERS = 3;
+import { MAX_USERS } from './limits';
+export { MAX_USERS };
 export const MAX_SIGNIN_ATTEMPTS = 3;
 export const ALL_RIGHTS = '*';
 

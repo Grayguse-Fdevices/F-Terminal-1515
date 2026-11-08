@@ -138,7 +138,7 @@ export function StatusBar() {
       </section>
       <section className="sb-sec sb-session">
         <span className="signed" data-testid="signed-in">Signed in<br />{fmtDurationHm(session ? now - session.startedAt : 0)}</span>
-        <button className="sb-signout" onClick={() => useUi.getState().set({ dialog: 'signout' })} title="Sign out (F12)">
+        <button className="sb-signout" onClick={() => useUi.getState().set({ dialog: 'signout' })} title="Sign out (F10)">
           <span className="r">SIGN OUT</span><br />{session ? `User ${session.userNumber}` : ''}
         </button>
         <span className="sb-batt" title={battTitle} data-testid="battery">

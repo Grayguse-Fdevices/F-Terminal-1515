@@ -8,11 +8,11 @@ describe('FKeyController', () => {
   afterEach(() => vi.useRealTimers());
 
   it('maps fixed keys', () => {
-    for (const k of ['F1', 'F2', 'F3', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11'] as const) c.handle(k, 'down');
+    for (const k of ['F1', 'F2', 'F3', 'F5', 'F6', 'F7', 'F8', 'F9', 'F11', 'F12'] as const) c.handle(k, 'down');
     expect(out).toEqual([
       { type: 'quiet-toggle' }, { type: 'night-toggle' }, { type: 'coms-kill-toggle' },
       { type: 'navigate', app: 'uav' }, { type: 'navigate', app: 'maps' }, { type: 'navigate', app: 'lookup' }, { type: 'navigate', app: 'office' },
-      { type: 'user-key', slot: 1 }, { type: 'user-key', slot: 2 }, { type: 'user-key', slot: 3 },
+      { type: 'user-key', slot: 1 }, // F11 and F12 do nothing
     ]);
   });
 
@@ -33,18 +33,18 @@ describe('FKeyController', () => {
     expect(c.isPttHeld).toBe(false);
   });
 
-  it('F12 short press → f12-press; held 3 s → f12-hold only', () => {
-    c.handle('F12', 'down'); vi.advanceTimersByTime(1000); c.handle('F12', 'up');
-    expect(out).toEqual([{ type: 'f12-press' }]);
+  it('F10 short press → signout-press; held 3 s → zeroise-hold only', () => {
+    c.handle('F10', 'down'); vi.advanceTimersByTime(1000); c.handle('F10', 'up');
+    expect(out).toEqual([{ type: 'signout-press' }]);
     out.length = 0;
-    c.handle('F12', 'down'); vi.advanceTimersByTime(2999);
+    c.handle('F10', 'down'); vi.advanceTimersByTime(2999);
     expect(out).toEqual([]);
-    vi.advanceTimersByTime(1); c.handle('F12', 'down', true); c.handle('F12', 'up');
-    expect(out).toEqual([{ type: 'f12-hold' }]);
+    vi.advanceTimersByTime(1); c.handle('F10', 'down', true); c.handle('F10', 'up');
+    expect(out).toEqual([{ type: 'zeroise-hold' }]);
   });
 
-  it('F12 hold is cancelled by focus loss', () => {
-    c.handle('F12', 'down'); c.releaseAll(); vi.advanceTimersByTime(6000);
+  it('F10 hold is cancelled by focus loss', () => {
+    c.handle('F10', 'down'); c.releaseAll(); vi.advanceTimersByTime(6000);
     expect(out).toEqual([]);
   });
 });
