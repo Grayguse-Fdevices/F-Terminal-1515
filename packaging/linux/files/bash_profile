@@ -1,0 +1,8 @@
+# GrayGuse 1.1 kiosk session: on tty1, run GrayGuse full screen in the cage compositor.
+# When GrayGuse exits (e.g. after 3 wrong sign-ins), cage exits, the console signs in again and GrayGuse restarts.
+if [ "$(tty)" = "/dev/tty1" ]; then
+  export XDG_SESSION_TYPE=wayland
+  export ELECTRON_OZONE_PLATFORM_HINT=wayland
+  clear
+  exec cage -s -d -- /opt/GrayGuse/grayguse --ozone-platform=wayland --enable-features=WaylandWindowDecorations >/dev/null 2>&1
+fi

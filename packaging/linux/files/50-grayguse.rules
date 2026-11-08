@@ -1,0 +1,19 @@
+// GrayGuse 1.1 kiosk user: mount/eject removable media, power off / restart / suspend, network control.
+polkit.addRule(function (action, subject) {
+  if (subject.user !== "grayguse") return;
+  var allowed = [
+    "org.freedesktop.udisks2.filesystem-mount",
+    "org.freedesktop.udisks2.eject-media",
+    "org.freedesktop.udisks2.power-off-drive",
+    "org.freedesktop.login1.power-off",
+    "org.freedesktop.login1.reboot",
+    "org.freedesktop.login1.suspend",
+    "org.freedesktop.NetworkManager.network-control",
+    "org.freedesktop.NetworkManager.wifi.scan",
+    "org.freedesktop.NetworkManager.settings.modify.own",
+    "org.freedesktop.NetworkManager.settings.modify.system",
+    "org.freedesktop.NetworkManager.enable-disable-wifi"
+  ];
+  if (allowed.indexOf(action.id) >= 0) return polkit.Result.YES;
+  // Never mount internal disks (other-seat / system mounts stay with root).
+});

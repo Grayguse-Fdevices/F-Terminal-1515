@@ -8,3 +8,5 @@ playwright-report/
 release-downloader/
 mobile/node_modules/
 mobile/dist/
+resources/whisper-linux/*.bin
+release-linux/

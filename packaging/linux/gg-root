@@ -1,0 +1,127 @@
+#!/bin/bash
+# GrayGuse 1.1 root helper – the ONLY privileged entry point for the kiosk user.
+# Installed root:root 0755 at /usr/lib/grayguse/gg-root; sudoers lets user 'grayguse' run exactly this file.
+# Every argument is validated here; the GrayGuse app is not trusted for anything that needs root.
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+umask 077
+
+CONF=/etc/grayguse
+STATE=/run/grayguse
+mkdir -p "$STATE"
+log() { logger -t gg-root -- "$*" 2>/dev/null || true; }
+die() { echo "$*" >&2; log "refused: $*"; exit "${2:-1}"; }
+
+# Encrypted system volumes = the LUKS sources named in /etc/crypttab (set up by the Debian installer).
+luks_devices() {
+  local name src rest dev
+  while read -r name src rest; do
+    [[ -z "${name:-}" || "$name" == \#* ]] && continue
+    case "$src" in
+      UUID=*) dev=$(blkid -U "${src#UUID=}" 2>/dev/null || true) ;;
+      PARTUUID=*) dev=$(blkid -t "PARTUUID=${src#PARTUUID=}" -o device 2>/dev/null | head -n1 || true) ;;
+      /dev/*) dev="$src" ;;
+      *) dev="" ;;
+    esac
+    [[ -n "$dev" && -b "$dev" ]] && cryptsetup isLuks "$dev" 2>/dev/null && echo "$dev"
+  done < /etc/crypttab
+}
+
+cmd="${1:-}"; shift || true
+case "$cmd" in
+
+  verify-disk-passphrase)
+    # Passphrase arrives on stdin (never as an argument). Exit 0 = correct for the system volume.
+    dev=$(luks_devices | head -n1)
+    [[ -n "$dev" ]] || die "no encrypted system volume found" 3
+    if cryptsetup open --test-passphrase --key-file=- "$dev" >/dev/null 2>&1; then log "disk passphrase verified"; exit 0; fi
+    log "disk passphrase WRONG"; exit 2
+    ;;
+
+  zeroise)
+    mapfile -t devs < <(luks_devices)
+    [[ ${#devs[@]} -gt 0 ]] || die "no encrypted system volume found" 3
+    log "ZEROISE: destroying LUKS keys on ${devs[*]}"
+    for dev in "${devs[@]}"; do
+      cryptsetup erase --batch-mode "$dev" || true           # every key slot destroyed
+      # overwrite both LUKS2 header copies and the key-slot area (first 32 MiB)
+      dd if=/dev/urandom of="$dev" bs=1M count=32 conv=fsync status=none || true
+    done
+    sync
+    # The volume key only survives in RAM now: power off immediately.
+    if ! systemd-run --no-block --on-active=2 /usr/bin/systemctl poweroff --force --force >/dev/null 2>&1; then
+      ( sleep 2; echo o > /proc/sysrq-trigger ) &
+    fi
+    exit 0
+    ;;
+
+  isolate)
+    { nmcli -t networking; rfkill -rno TYPE,SOFT; } > "$STATE/isolation.state" 2>/dev/null || true
+    nmcli networking off || true
+    rfkill block all
+    log "network isolation ON"
+    ;;
+
+  restore)
+    if [[ -f "$STATE/isolation.state" ]]; then
+      net=$(head -n1 "$STATE/isolation.state")
+      tail -n +2 "$STATE/isolation.state" | while read -r type soft; do
+        [[ "$soft" == "unblocked" && "$type" =~ ^[a-z0-9]+$ ]] && rfkill unblock "$type" || true
+      done
+      [[ "$net" == "enabled" ]] && nmcli networking on || true
+      rm -f "$STATE/isolation.state"
+    else
+      rfkill unblock wlan || true; rfkill unblock bluetooth || true; nmcli networking on || true
+    fi
+    log "network isolation OFF"
+    ;;
+
+  radio)
+    [[ "${1:-}" == "bluetooth" ]] || die "radio: only bluetooth"
+    case "${2:-}" in on) rfkill unblock bluetooth ;; off) rfkill block bluetooth ;; *) die "radio: on|off" ;; esac
+    ;;
+
+  timezone)
+    tz="${1:-}"
+    [[ "$tz" =~ ^[A-Za-z_]+(/[A-Za-z0-9_+-]+){0,2}$ && -f "/usr/share/zoneinfo/$tz" ]] || die "unknown time zone"
+    timedatectl set-timezone "$tz"
+    log "time zone $tz"
+    ;;
+
+  maintenance)
+    log "maintenance console requested"
+    chvt 2
+    ;;
+
+  apply-update)
+    src=$(realpath -e -- "${1:-/nonexistent}" 2>/dev/null) || die "update folder missing"
+    [[ "$src" == /media/grayguse/*/GRAYGUSE-UPDATE ]] || die "update must be GRAYGUSE-UPDATE on a removable drive"
+    key="$CONF/update-key.pem"; [[ -f "$key" ]] || die "no update key installed"
+    work=$(mktemp -d "$STATE/update.XXXXXX")
+    trap 'rm -rf -- "$work"' EXIT
+    cp -- "$src/update.json" "$src/update.json.sig" "$work/" || die "update.json / update.json.sig missing"
+    openssl pkeyutl -verify -pubin -inkey "$key" -rawin -in "$work/update.json" -sigfile "$work/update.json.sig" >/dev/null 2>&1 \
+      || die "SIGNATURE INVALID"
+    [[ "$(jq -r .format "$work/update.json")" == "grayguse-update/1" ]] || die "unknown update format"
+    want=$(jq -r .terminal "$work/update.json")
+    have=$(jq -r '.terminalId // "UNSET"' "$CONF/terminal.json")
+    [[ "$want" == "ANY" || "$want" == "$have" ]] || die "update is for terminal $want"
+    file=$(jq -r '.package.file // empty' "$work/update.json")
+    sum=$(jq -r '.package.sha256 // empty' "$work/update.json")
+    [[ "$file" =~ ^grayguse_[0-9A-Za-z.~+-]+_amd64\.deb$ && "$sum" =~ ^[0-9a-f]{64}$ ]] || die "no valid package in update"
+    cp -- "$src/$file" "$work/pkg.deb" || die "package file missing"
+    echo "$sum  $work/pkg.deb" | sha256sum -c --status || die "PACKAGE CHECKSUM MISMATCH"
+    [[ "$(dpkg-deb -f "$work/pkg.deb" Package)" == "grayguse" ]] || die "not a GrayGuse package"
+    newv=$(dpkg-deb -f "$work/pkg.deb" Version)
+    curv=$(dpkg-query -W -f='${Version}' grayguse 2>/dev/null || echo 0)
+    dpkg --compare-versions "$newv" lt "$curv" && die "downgrade refused ($newv < $curv)"
+    log "installing GrayGuse $newv (was $curv)"
+    DEBIAN_FRONTEND=noninteractive dpkg -i "$work/pkg.deb" >&2 || die "dpkg failed"
+    systemd-run --no-block --on-active=4 /usr/bin/systemctl reboot >/dev/null 2>&1 || true
+    echo "INSTALLED $newv – REBOOTING"
+    ;;
+
+  *)
+    die "usage: gg-root verify-disk-passphrase|zeroise|isolate|restore|radio bluetooth on|off|timezone TZ|maintenance|apply-update DIR" 64
+    ;;
+esac

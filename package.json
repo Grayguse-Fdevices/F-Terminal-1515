@@ -2,7 +2,7 @@
   "name": "grayguse",
   "productName": "GrayGuse",
   "version": "1.1.0",
-  "description": "GrayGuse F-TERMINAL 1515 - Windows beta",
+  "description": "GrayGuse F-TERMINAL 1515",
   "private": true,
   "main": "dist/main/main.js",
   "author": "GrayGuse",
@@ -17,7 +17,8 @@
     "dist:win": "npm run build && electron-builder --win portable --x64 && node scripts/build-installer.mjs",
     "icon": "node scripts/make-icon.mjs",
     "build:downloader": "node scripts/build-downloader.mjs",
-    "dist:downloader": "node scripts/build-downloader.mjs && electron-builder --config electron-builder.downloader.json --win portable --x64"
+    "dist:downloader": "node scripts/build-downloader.mjs && electron-builder --config electron-builder.downloader.json --win portable --x64",
+    "dist:linux": "npm run build && node scripts/fetch-linux-assets.mjs && electron-builder --linux deb --x64"
   },
   "devDependencies": {
     "@fontsource-variable/inter": "^5.2.8",
@@ -63,10 +64,6 @@
     ],
     "extraResources": [
       {
-        "from": "resources/sysinfo-win.ps1",
-        "to": "sysinfo-win.ps1"
-      },
-      {
         "from": "resources/fonts",
         "to": "fonts"
       },
@@ -79,16 +76,8 @@
         "to": "icon.png"
       },
       {
-        "from": "resources/net-isolation",
-        "to": "net-isolation"
-      },
-      {
         "from": "tools/nsw-imagery/nsw-areas.json",
         "to": "nsw-areas.json"
-      },
-      {
-        "from": "resources/whisper",
-        "to": "whisper"
       }
     ],
     "afterPack": "./scripts/after-pack.mjs",
@@ -102,11 +91,68 @@
             "x64"
           ]
         }
+      ],
+      "extraResources": [
+        {
+          "from": "resources/sysinfo-win.ps1",
+          "to": "sysinfo-win.ps1"
+        },
+        {
+          "from": "resources/net-isolation",
+          "to": "net-isolation"
+        },
+        {
+          "from": "resources/whisper",
+          "to": "whisper"
+        }
       ]
     },
     "portable": {
       "requestExecutionLevel": "user",
       "artifactName": "GrayGuse-F-TERMINAL-${version}-portable-x64.${ext}"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "executableName": "grayguse",
+      "artifactName": "grayguse_${version}_amd64.${ext}",
+      "category": "Utility",
+      "maintainer": "GrayGuse Administrator <admin@grayguse.invalid>",
+      "synopsis": "GrayGuse F-TERMINAL 1515",
+      "icon": "resources/icon.png",
+      "extraResources": [
+        {
+          "from": "resources/whisper-linux",
+          "to": "whisper"
+        }
+      ]
+    },
+    "deb": {
+      "packageName": "grayguse",
+      "depends": [
+        "libgtk-3-0t64",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0t64",
+        "libuuid1",
+        "libsecret-1-0",
+        "libasound2t64",
+        "libgbm1",
+        "libdrm2"
+      ],
+      "fpm": [
+        "--deb-no-default-config-files"
+      ],
+      "compression": "xz"
     }
   },
   "license": "UNLICENSED",

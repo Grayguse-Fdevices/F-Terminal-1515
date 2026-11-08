@@ -57,7 +57,8 @@ export class SpeechService {
     const wav = path.join(dir, 'clip.wav');
     fs.writeFileSync(wav, wavFile(pcm, 16000));
     try {
-      const threads = String(Math.max(1, Math.min(4, os.cpus().length - 1)));
+      const n = os.cpus().length;
+      const threads = String(Math.max(1, Math.min(4, n <= 2 ? n : n - 1))); // 2-core terminal: use both
       const out = await new Promise<string>((resolve, reject) => {
         const p = spawn(st.engine!, ['-m', st.model!, '-f', wav, '-l', 'en', '-nt', '-np', '-t', threads], { windowsHide: true });
         let so = '', se = '';
